@@ -1,0 +1,75 @@
+{
+  "app": {
+    "name": "Pomona",
+    "description": "Дневник калорий и домашние запасы"
+  },
+  "nav": {
+    "diary": "Дневник",
+    "pantry": "Запасы",
+    "shopping": "Покупки",
+    "profile": "Профиль"
+  },
+  "diary": {
+    "title": "Дневник",
+    "today": "Сегодня",
+    "prevDay": "Предыдущий день",
+    "nextDay": "Следующий день",
+    "summary": "Итог дня",
+    "eaten": "Съедено",
+    "left": "Осталось",
+    "target": "Цель",
+    "deviation": "Отклонение",
+    "kcal": "ккал",
+    "grams": "г",
+    "protein": "Белки",
+    "fat": "Жиры",
+    "carbs": "Углеводы",
+    "calories": "Калории",
+    "add": "Добавить",
+    "empty": "Пока ничего не записано",
+    "meals": {
+      "breakfast": "Завтрак",
+      "lunch": "Обед",
+      "dinner": "Ужин",
+      "snack": "Перекус"
+    },
+    "loading": "Загрузка…",
+    "addMeal": "Добавить приём пищи",
+    "newMealName": "Приём пищи",
+    "mealActions": "Действия с приёмом пищи",
+    "dragHandle": "Перетащить приём пищи",
+    "rename": "Переименовать",
+    "mealName": "Название приёма пищи",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "close": "Закрыть",
+    "moveUp": "Выше",
+    "moveDown": "Ниже",
+    "deleteMeal": "Удалить приём пищи",
+    "deleteMealTitle": "Удалить «{name}»?",
+    "deleteMealText": "Приём пищи исчезнет из дневника на все дни.",
+    "deleteMealWithEntries": "Приём пищи исчезнет из дневника на все дни. Вместе с ним удалятся записи: {count, plural, one {# запись} few {# записи} many {# записей} other {# записи}}.",
+    "delete": "Удалить",
+    "deleteEntry": "Удалить запись",
+    "entryTitle": "Запись в «{meal}»",
+    "entryHint": "Введите итог приёма: калории и БЖУ.",
+    "entryNote": "Что ели",
+    "entryNotePlaceholder": "Например, лосось с лапшой",
+    "quickEntry": "Без названия",
+    "kcalRequired": "Укажите калории",
+    "savedLocally": "Пока данные хранятся только в этом браузере.",
+    "mealTotal": "{kcal} ккал · Б {protein} · Ж {fat} · У {carbs}"
+  },
+  "placeholder": {
+    "soon": "Скоро здесь появится этот раздел."
+  },
+  "pantry": {
+    "title": "Запасы"
+  },
+  "shopping": {
+    "title": "Список покупок"
+  },
+  "profile": {
+    "title": "Профиль и цели"
+  }
+}

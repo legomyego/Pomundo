@@ -1,0 +1,194 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { ArrowDown, ArrowUp, Check, GripVertical, MoreVertical, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import type { DiaryEntry } from "@/lib/diary/types";
+import { sumMacros } from "@/lib/nutrition";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  id: string;
+  name: string;
+  entries: DiaryEntry[];
+  isFirst: boolean;
+  isLast: boolean;
+  editing: boolean;
+  onStartEdit: () => void;
+  onEndEdit: () => void;
+  onRename: (name: string) => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onDelete: () => void;
+  onAddEntry: () => void;
+  onDeleteEntry: (id: string) => void;
+};
+
+export function MealCard(props: Props) {
+  const { id, name, entries, isFirst, isLast, editing } = props;
+  const t = useTranslations("diary");
+  const format = useFormatter();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+  });
+  const [draft, setDraft] = useState(name);
+  // Radix returns focus to the menu button on close; skip that when the rename input should get focus.
+  const skipFocusReturn = useRef(false);
+
+  const n = (v: number) => format.number(v, { maximumFractionDigits: 0 });
+  const total = sumMacros(entries);
+
+  function save() {
+    if (draft.trim()) props.onRename(draft);
+    props.onEndEdit();
+  }
+
+  return (
+    <Card
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("gap-3", isDragging && "relative z-10 opacity-90 shadow-lg")}
+    >
+      <CardHeader className="gap-1 pl-1">
+        <button
+          ref={setActivatorNodeRef}
+          type="button"
+          className="text-muted-foreground hover:text-foreground cursor-grab touch-none rounded p-2 active:cursor-grabbing"
+          aria-label={t("dragHandle")}
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="size-4" />
+        </button>
+
+        {editing ? (
+          <form
+            className="flex flex-1 items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+          >
+            <Input
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") props.onEndEdit();
+              }}
+              onFocus={(e) => e.currentTarget.select()}
+              aria-label={t("mealName")}
+              className="h-8"
+            />
+            <Button type="submit" variant="ghost" size="icon" aria-label={t("save")}>
+              <Check />
+            </Button>
+            <Button type="button" variant="ghost" size="icon" aria-label={t("cancel")} onClick={props.onEndEdit}>
+              <X />
+            </Button>
+          </form>
+        ) : (
+          <>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="truncate">{name}</CardTitle>
+              {entries.length > 0 && (
+                <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+                  {t("mealTotal", {
+                    kcal: n(total.kcal),
+                    protein: n(total.protein),
+                    fat: n(total.fat),
+                    carbs: n(total.carbs),
+                  })}
+                </p>
+              )}
+            </div>
+            <Button variant="ghost" size="sm" onClick={props.onAddEntry}>
+              <Plus />
+              {t("add")}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t("mealActions")}>
+                  <MoreVertical />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(e) => {
+                  if (skipFocusReturn.current) {
+                    e.preventDefault();
+                    skipFocusReturn.current = false;
+                  }
+                }}
+              >
+                <DropdownMenuItem
+                  onSelect={() => {
+                    skipFocusReturn.current = true;
+                    setDraft(name);
+                    props.onStartEdit();
+                  }}
+                >
+                  <Pencil />
+                  {t("rename")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={isFirst} onSelect={props.onMoveUp}>
+                  <ArrowUp />
+                  {t("moveUp")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={isLast} onSelect={props.onMoveDown}>
+                  <ArrowDown />
+                  {t("moveDown")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={props.onDelete}>
+                  <Trash2 />
+                  {t("deleteMeal")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
+      </CardHeader>
+
+      <CardContent>
+        {entries.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{t("empty")}</p>
+        ) : (
+          <ul className="divide-y">
+            {entries.map((e) => (
+              <li key={e.id} className="flex items-center gap-2 py-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate">{e.note ?? t("quickEntry")}</p>
+                  <p className="text-muted-foreground text-xs tabular-nums">
+                    {t("mealTotal", { kcal: n(e.kcal), protein: n(e.protein), fat: n(e.fat), carbs: n(e.carbs) })}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t("deleteEntry")}
+                  onClick={() => props.onDeleteEntry(e.id)}
+                >
+                  <Trash2 />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

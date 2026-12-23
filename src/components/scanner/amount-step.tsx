@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { FoodInput } from "@/lib/foods/types";
+import type { Food, FoodInput } from "@/lib/foods/types";
 import { parseNumber } from "@/lib/numbers";
 import { macrosForGrams } from "@/lib/nutrition";
 
@@ -16,12 +16,17 @@ type Props = {
   food: FoodInput;
   onSave: (grams: number) => void;
   onEdit: () => void;
-  onScanAgain: () => void;
+  backLabel: string;
+  onBack: () => void;
+  /** The same food weighed raw, dry or cooked, to switch between. */
+  variants?: Food[];
+  onVariant?: (food: Food) => void;
 };
 
-export function AmountStep({ food, onSave, onEdit, onScanAgain }: Props) {
+export function AmountStep({ food, onSave, onEdit, backLabel, onBack, variants = [], onVariant }: Props) {
   const t = useTranslations("scanner");
   const td = useTranslations("diary");
+  const tf = useTranslations("food");
   const format = useFormatter();
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
@@ -63,14 +68,32 @@ export function AmountStep({ food, onSave, onEdit, onScanAgain }: Props) {
               {t("source")}
             </a>
           )}
+          {food.source === "usda" && <span className="text-muted-foreground text-xs">{t("sourceUsda")}</span>}
           <Button type="button" variant="link" size="sm" className="px-0" onClick={onEdit}>
             {t("edit")}
           </Button>
         </div>
       </div>
 
+      {onVariant && variants.length > 1 && (
+        <div role="group" aria-label={tf("state")} className="flex flex-wrap gap-2">
+          {variants.map((v) => (
+            <Button
+              key={v.id}
+              type="button"
+              size="sm"
+              variant={v.state === food.state ? "default" : "outline"}
+              aria-pressed={v.state === food.state}
+              onClick={() => onVariant(v)}
+            >
+              {v.state && tf(`states.${v.state}`)}
+            </Button>
+          ))}
+        </div>
+      )}
+
       <div className="grid gap-2">
-        <Label htmlFor="food-amount">{t("amount")}</Label>
+        <Label htmlFor="food-amount">{food.state ? tf(`amount.${food.state}`) : t("amount")}</Label>
         <Input
           id="food-amount"
           autoFocus
@@ -104,8 +127,8 @@ export function AmountStep({ food, onSave, onEdit, onScanAgain }: Props) {
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onScanAgain}>
-          {t("scanAgain")}
+        <Button type="button" variant="outline" onClick={onBack}>
+          {backLabel}
         </Button>
         <Button type="submit">{t("addToDiary")}</Button>
       </DialogFooter>

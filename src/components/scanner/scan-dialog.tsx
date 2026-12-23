@@ -14,11 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { FoodEntryInput } from "@/lib/diary/types";
 import { findFoodByBarcode, saveFood } from "@/lib/foods/local-store";
-import { isComplete, type BarcodeLookup, type FoodDraft, type FoodInput } from "@/lib/foods/types";
-import { macrosForGrams, type Macros } from "@/lib/nutrition";
-
-type EntryInput = Macros & { note: string; foodId: string; grams: number };
+import { emptyDraft, isComplete, type BarcodeLookup, type FoodDraft, type FoodInput } from "@/lib/foods/types";
+import { macrosForGrams } from "@/lib/nutrition";
 
 type Step =
   | { name: "scan" }
@@ -31,28 +30,10 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mealName: string;
-  onSave: (entry: EntryInput) => void;
+  onSave: (entry: FoodEntryInput) => void;
 };
 
 const SCAN: Step = { name: "scan" };
-
-function emptyDraft(code: string): FoodDraft {
-  return {
-    name: null,
-    brand: null,
-    barcode: code,
-    kcal: null,
-    protein: null,
-    fat: null,
-    carbs: null,
-    fiber: null,
-    sugar: null,
-    salt: null,
-    packageGrams: null,
-    source: "user",
-    sourceRef: null,
-  };
-}
 
 export function ScanDialog({ open, onOpenChange, mealName, onSave }: Props) {
   const t = useTranslations("scanner");
@@ -81,7 +62,7 @@ export function ScanDialog({ open, onOpenChange, mealName, onSave }: Props) {
   );
 }
 
-function ScanFlow({ onSave }: { onSave: (entry: EntryInput) => void }) {
+function ScanFlow({ onSave }: { onSave: (entry: FoodEntryInput) => void }) {
   const t = useTranslations("scanner");
   const [step, setStep] = useState<Step>(SCAN);
   const request = useRef<AbortController | null>(null);
@@ -193,12 +174,19 @@ function ScanFlow({ onSave }: { onSave: (entry: EntryInput) => void }) {
           <DialogDescription className="sr-only">{t("amount")}</DialogDescription>
           <AmountStep
             food={step.food}
-            onScanAgain={backToScan}
+            backLabel={t("scanAgain")}
+            onBack={backToScan}
             onEdit={() => setStep({ name: "form", reason: "edit", code: step.code, draft: step.food, back: step })}
             onSave={(grams) => {
               // A product found in the database is saved only when it is actually used.
               const food = saveFood(step.food);
-              onSave({ ...macrosForGrams(food, grams), note: food.name, foodId: food.id, grams });
+              onSave({
+                ...macrosForGrams(food, grams),
+                note: food.name,
+                foodId: food.id,
+                grams,
+                ...(food.state && { state: food.state }),
+              });
             }}
           />
         </>

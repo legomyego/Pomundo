@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
-import type { Food } from "@/lib/foods/types";
+import type { CatalogFood, Food } from "@/lib/foods/types";
 import type { Macros } from "@/lib/nutrition";
 import type { PendingChange, Snapshot } from "./data";
 import { databaseMealName } from "./import";
@@ -46,6 +46,7 @@ function foodToRow(f: Food, userId: string) {
     name: f.name,
     brand: f.brand,
     barcode: f.barcode,
+    state: f.state ?? null,
     kcal: f.kcal,
     protein: f.protein,
     fat: f.fat,
@@ -68,6 +69,7 @@ function entryToRow(e: DiaryEntry, userId: string) {
     meal_slot_id: e.mealId,
     food_id: e.foodId ?? null,
     grams: e.grams ?? null,
+    state: e.state ?? null,
     kcal: e.kcal,
     protein: e.protein,
     fat: e.fat,
@@ -83,9 +85,14 @@ type EntryRow = Omit<ReturnType<typeof entryToRow>, "user_id">;
 
 const MEAL_COLUMNS = "id, name, position";
 const FOOD_COLUMNS =
-  "id, name, brand, barcode, kcal, protein, fat, carbs, fiber, sugar, salt, package_grams, source, source_ref, created_at";
+  "id, name, brand, barcode, state, kcal, protein, fat, carbs, fiber, sugar, salt, package_grams, source, source_ref, created_at";
 const ENTRY_COLUMNS =
-  "id, entry_date, meal_slot_id, food_id, grams, kcal, protein, fat, carbs, note, created_at";
+  "id, entry_date, meal_slot_id, food_id, grams, state, kcal, protein, fat, carbs, note, created_at";
+
+/** Sources the app does not tell apart, such as "import", are shown as the user's own. */
+function toSource(source: string): Food["source"] {
+  return source === "off" || source === "usda" ? source : "user";
+}
 
 function rowToFood(r: FoodRow): Food {
   return {
@@ -93,6 +100,7 @@ function rowToFood(r: FoodRow): Food {
     name: r.name,
     brand: r.brand,
     barcode: r.barcode,
+    state: r.state,
     kcal: r.kcal,
     protein: r.protein,
     fat: r.fat,
@@ -101,7 +109,7 @@ function rowToFood(r: FoodRow): Food {
     sugar: r.sugar,
     salt: r.salt,
     packageGrams: r.package_grams,
-    source: r.source === "off" ? "off" : "user",
+    source: toSource(r.source),
     sourceRef: r.source_ref,
     createdAt: r.created_at,
   };
@@ -114,6 +122,7 @@ function rowToEntry(r: EntryRow): DiaryEntry {
     mealId: r.meal_slot_id,
     note: r.note,
     ...(r.food_id && r.grams !== null && { foodId: r.food_id, grams: r.grams }),
+    ...(r.state && { state: r.state }),
     kcal: r.kcal,
     protein: r.protein,
     fat: r.fat,
@@ -164,6 +173,20 @@ export async function readSnapshot(db: SupabaseClient, userId: string): Promise<
     entries: entries.map(rowToEntry),
     targets: hasTargets ? (target as Macros) : null,
   };
+}
+
+/** Base foods that belong to nobody. search_terms comes with the base_foods migration. */
+export async function readSharedFoods(db: SupabaseClient): Promise<CatalogFood[]> {
+  const rows = await readAll<FoodRow & { search_terms: string | null }>((from, to) =>
+    db
+      .from(TABLES.food)
+      .select(`${FOOD_COLUMNS}, search_terms`)
+      .is("owner_id", null)
+      .order("id")
+      .range(from, to)
+      .overrideTypes<(FoodRow & { search_terms: string | null })[], { merge: false }>(),
+  );
+  return rows.map((r) => ({ ...rowToFood(r), terms: r.search_terms }));
 }
 
 async function send(db: SupabaseClient, userId: string, changes: PendingChange[]): Promise<void> {

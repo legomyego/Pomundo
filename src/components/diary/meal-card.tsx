@@ -40,6 +40,7 @@ type Props = {
 export function MealCard(props: Props) {
   const { id, name, entries, isFirst, isLast, editing } = props;
   const t = useTranslations("diary");
+  const tf = useTranslations("food");
   const format = useFormatter();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -175,7 +176,8 @@ export function MealCard(props: Props) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate">{e.note ?? t("quickEntry")}</p>
                     <p className="text-muted-foreground text-xs tabular-nums">
-                      {e.grams !== undefined && `${n(e.grams)} ${t("grams")} · `}
+                      {e.grams !== undefined &&
+                        `${n(e.grams)} ${t("grams")}${e.state ? ` (${tf(`stateWeight.${e.state}`)})` : ""} · `}
                       {t("mealTotal", { kcal: n(e.kcal), protein: n(e.protein), fat: n(e.fat), carbs: n(e.carbs) })}
                     </p>
                   </div>

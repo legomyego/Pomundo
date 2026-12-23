@@ -20,6 +20,7 @@ import { DaySummary } from "@/components/diary/day-summary";
 import { DeleteMealDialog } from "@/components/diary/delete-meal-dialog";
 import { MealCard } from "@/components/diary/meal-card";
 import { ScanDialog } from "@/components/scanner/scan-dialog";
+import { SearchDialog } from "@/components/search/search-dialog";
 import { SyncStatus } from "@/components/sync/sync-status";
 import { diaryActions } from "@/lib/diary/local-store";
 import type { MealSlot } from "@/lib/diary/types";
@@ -33,6 +34,7 @@ export function DiaryView() {
   const state = useAppData();
   const [date, setDate] = useState(() => toDateKey(new Date()));
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [searchingFor, setSearchingFor] = useState<MealSlot | null>(null);
   const [addingTo, setAddingTo] = useState<MealSlot | null>(null);
   const [scanningTo, setScanningTo] = useState<MealSlot | null>(null);
   const [deleting, setDeleting] = useState<MealSlot | null>(null);
@@ -105,7 +107,7 @@ export function DiaryView() {
                 onMoveUp={() => diaryActions.moveMeal(i, i - 1)}
                 onMoveDown={() => diaryActions.moveMeal(i, i + 1)}
                 onDelete={() => setDeleting(meal)}
-                onAddEntry={() => setAddingTo(meal)}
+                onAddEntry={() => setSearchingFor(meal)}
                 onScan={() => setScanningTo(meal)}
                 onDeleteEntry={(id) => diaryActions.deleteEntry(id)}
               />
@@ -124,6 +126,21 @@ export function DiaryView() {
       </Button>
 
       <SyncStatus className="text-center" />
+
+      <SearchDialog
+        open={searchingFor !== null}
+        onOpenChange={(o) => !o && setSearchingFor(null)}
+        mealName={searchingFor ? mealName(searchingFor) : ""}
+        onSave={(entry) => searchingFor && diaryActions.addEntry({ ...entry, date, mealId: searchingFor.id })}
+        onScan={() => {
+          setScanningTo(searchingFor);
+          setSearchingFor(null);
+        }}
+        onQuickEntry={() => {
+          setAddingTo(searchingFor);
+          setSearchingFor(null);
+        }}
+      />
 
       <AddEntryDialog
         open={addingTo !== null}

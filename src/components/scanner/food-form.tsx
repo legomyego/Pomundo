@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { FoodDraft, FoodInput } from "@/lib/foods/types";
+import { FOOD_STATES, type FoodDraft, type FoodInput, type FoodState } from "@/lib/foods/types";
 import { parseNumber } from "@/lib/numbers";
 
 const NUTRIENTS = [
@@ -30,6 +30,7 @@ type Props = {
 export function FoodForm({ draft, onSave, onBack }: Props) {
   const t = useTranslations("scanner");
   const td = useTranslations("diary");
+  const tf = useTranslations("food");
   const [name, setName] = useState(draft.name ?? "");
   const [brand, setBrand] = useState(draft.brand ?? "");
   const [packageGrams, setPackageGrams] = useState(show(draft.packageGrams));
@@ -39,6 +40,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
     fat: show(draft.fat),
     carbs: show(draft.carbs),
   });
+  const [state, setState] = useState<FoodState | null>(draft.state ?? null);
   const [invalid, setInvalid] = useState(false);
 
   function handleSubmit(e: React.FormEvent) {
@@ -56,6 +58,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
       name: name.trim(),
       brand: brand.trim() || null,
       packageGrams: pack || null,
+      state,
       kcal,
       protein,
       fat,
@@ -87,6 +90,24 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
           />
         </div>
       </div>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">{tf("state")}</legend>
+        <div className="flex flex-wrap gap-2">
+          {[null, ...FOOD_STATES].map((s) => (
+            <Button
+              key={s ?? "none"}
+              type="button"
+              size="sm"
+              variant={s === state ? "default" : "outline"}
+              aria-pressed={s === state}
+              onClick={() => setState(s)}
+            >
+              {tf(`states.${s ?? "none"}`)}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="grid grid-cols-2 gap-3">
         <legend className="text-muted-foreground mb-2 text-sm">{t("per100")}</legend>

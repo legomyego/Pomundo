@@ -1,3 +1,4 @@
+import type { FoodState } from "@/lib/foods/types";
 import type { Macros, Meal } from "@/lib/nutrition";
 
 /** A meal slot the user owns: can be renamed, reordered, added and deleted. */
@@ -20,5 +21,10 @@ export type DiaryEntry = Macros & {
   /** Set together with grams. Missing in quick entries. */
   foodId?: string;
   grams?: number;
+  /** Which weight `grams` is. Missing when the food has no state. */
+  state?: FoodState;
   createdAt: string; // ISO
 };
+
+/** An entry made from a food, before it gets a meal and a date. */
+export type FoodEntryInput = Macros & { note: string; foodId: string; grams: number; state?: FoodState };

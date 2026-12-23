@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { refreshCatalog } from "@/lib/foods/catalog";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { rebase } from "./data";
@@ -47,6 +48,7 @@ async function syncOnce(): Promise<SyncStatus> {
   if (error) throw error;
   const userId = auth.session?.user.id;
   if (!userId) return "signed_out";
+  void refreshCatalog(db);
 
   const owner = getData().ownerId;
   if (owner && owner !== userId) switchOwner(userId);

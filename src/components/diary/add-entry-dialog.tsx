@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { parseNumber } from "@/lib/numbers";
 import type { Macros } from "@/lib/nutrition";
 
 type Props = {
@@ -21,14 +22,6 @@ type Props = {
   mealName: string;
   onSave: (entry: Macros & { note: string | null }) => void;
 };
-
-/** Accepts "12,5" as well as "12.5". Empty = 0 for macros. */
-function parseNumber(value: string): number | null {
-  const v = value.trim().replace(",", ".");
-  if (v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : NaN;
-}
 
 const FIELDS = [
   { key: "kcal", label: "calories", unit: "kcal" },

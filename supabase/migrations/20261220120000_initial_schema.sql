@@ -371,3 +371,36 @@ create policy "household shopping list" on public.shopping_list
   for all to authenticated
   using (public.is_household_member(household_id))
   with check (public.is_household_member(household_id));
+
+-- ---------------------------------------------------------------------------
+-- API grants
+-- New Supabase projects do not expose new tables to the Data API by default, so
+-- access is granted explicitly, only for what the policies above allow.
+-- Not signed in (anon): no access to any table.
+-- ---------------------------------------------------------------------------
+revoke all on
+  public.households, public.household_members, public.profiles, public.foods,
+  public.recipes, public.recipe_items, public.meal_slots, public.diary_entries,
+  public.pantry_items, public.pantry_moves, public.pantry_reservations, public.shopping_list
+from anon, authenticated;
+
+grant select, update on public.households, public.profiles to authenticated;
+grant select on public.household_members to authenticated;
+grant select, insert on public.pantry_moves to authenticated;
+grant select, insert, update, delete on
+  public.foods, public.recipes, public.recipe_items, public.meal_slots, public.diary_entries,
+  public.pantry_items, public.pantry_reservations, public.shopping_list
+to authenticated;
+
+grant select, insert, update, delete on
+  public.households, public.household_members, public.profiles, public.foods,
+  public.recipes, public.recipe_items, public.meal_slots, public.diary_entries,
+  public.pantry_items, public.pantry_moves, public.pantry_reservations, public.shopping_list
+to service_role;
+
+-- Functions are executable by everyone by default. Triggers do not need it;
+-- the membership check is called by the policies on behalf of signed-in users.
+revoke execute on function
+  public.set_updated_at(), public.apply_pantry_move(), public.handle_new_user(), public.is_household_member(uuid)
+from public, anon, authenticated;
+grant execute on function public.is_household_member(uuid) to authenticated, service_role;

@@ -1,3 +1,5 @@
+import { round2 } from "@/lib/numbers";
+
 export type Macros = {
   kcal: number;
   protein: number;
@@ -8,7 +10,7 @@ export type Macros = {
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 export type Meal = (typeof MEALS)[number];
 
-// Used until the profile is loaded from Supabase (profiles.*_target).
+// Used when the profile in Supabase has no targets (profiles.*_target) or is not loaded yet.
 export const DEFAULT_TARGETS: Macros = { kcal: 2190, protein: 170, fat: 65, carbs: 230 };
 
 export const ZERO: Macros = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
@@ -32,5 +34,16 @@ export function deviation(eaten: Macros, target: Macros): Macros {
     protein: eaten.protein - target.protein,
     fat: eaten.fat - target.fat,
     carbs: eaten.carbs - target.carbs,
+  };
+}
+
+/** КБЖУ of a portion, from values per 100 g. */
+export function macrosForGrams(per100: Macros, grams: number): Macros {
+  const portion = (v: number) => round2((v * grams) / 100);
+  return {
+    kcal: portion(per100.kcal),
+    protein: portion(per100.protein),
+    fat: portion(per100.fat),
+    carbs: portion(per100.carbs),
   };
 }

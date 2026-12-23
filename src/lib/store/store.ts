@@ -1,0 +1,126 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
+import type { Food } from "@/lib/foods/types";
+import { applyChange, emptyData, enqueue, type AppData, type Change } from "./data";
+
+// The app always reads and writes this browser copy (localStorage), so it works offline.
+// sync.ts sends the changes to Supabase and brings back what other devices saved.
+
+const STORAGE_KEY = "pomona:data:v2";
+const OLD_DIARY_KEY = "pomona:diary:v1";
+const OLD_FOODS_KEY = "pomona:foods:v1";
+
+let data: AppData | null = null;
+/** Browser ids replaced by database ids at the first sign-in: an open dialog may still hold the old ones. */
+let aliases = new Map<string, string>();
+const listeners = new Set<() => void>();
+let onLocalChange: () => void = () => {};
+
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null; // Corrupt or unavailable storage.
+  }
+}
+
+function writeJson(key: string, value: unknown): boolean {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false; // Storage full or blocked (private mode): keep working in memory.
+  }
+}
+
+/** Data written before the app could save to the database. */
+function readOldFormat(): AppData | null {
+  const diary = readJson<{ meals?: Omit<MealSlot, "position">[]; entries?: DiaryEntry[] }>(OLD_DIARY_KEY);
+  const foods = readJson<{ foods?: Food[] }>(OLD_FOODS_KEY);
+  if (!Array.isArray(diary?.meals) && !Array.isArray(foods?.foods)) return null;
+  const fresh = emptyData();
+  return {
+    ...fresh,
+    meals: Array.isArray(diary?.meals) ? diary.meals.map((m, position) => ({ ...m, position })) : fresh.meals,
+    entries: Array.isArray(diary?.entries) ? diary.entries : [],
+    foods: Array.isArray(foods?.foods) ? foods.foods : [],
+  };
+}
+
+function load(): AppData {
+  const saved = readJson<AppData>(STORAGE_KEY);
+  if (saved?.version === 2) return saved;
+  const initial = readOldFormat() ?? emptyData();
+  if (writeJson(STORAGE_KEY, initial)) {
+    window.localStorage.removeItem(OLD_DIARY_KEY);
+    window.localStorage.removeItem(OLD_FOODS_KEY);
+  }
+  return initial;
+}
+
+export function getData(): AppData {
+  if (!data) data = load();
+  return data;
+}
+
+export function setData(next: AppData) {
+  data = next;
+  writeJson(STORAGE_KEY, next);
+  listeners.forEach((l) => l());
+}
+
+/** Applies a change made by the user here and queues it for the database. */
+export function change(...changes: Change[]) {
+  const current = getData();
+  const next = changes.reduce(applyChange, current);
+  setData({
+    ...next,
+    // Without an owner there is nothing to queue: the first sign-in takes everything.
+    outbox: current.ownerId ? changes.reduce(enqueue, current.outbox) : [],
+  });
+  onLocalChange();
+}
+
+export function setLocalChangeHandler(handler: () => void) {
+  onLocalChange = handler;
+}
+
+export function setAliases(next: Map<string, string>) {
+  aliases = next;
+}
+
+export function resolveId(id: string): string {
+  return aliases.get(id) ?? id;
+}
+
+/** Another account signed in: put this account's copy aside, so that its unsaved changes are not lost. */
+export function switchOwner(ownerId: string) {
+  const current = getData();
+  if (current.ownerId) writeJson(`${STORAGE_KEY}:${current.ownerId}`, current);
+  const own = readJson<AppData>(`${STORAGE_KEY}:${ownerId}`);
+  setData(own?.version === 2 ? own : { ...emptyData(), ownerId });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  // Keep several open tabs in sync.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) {
+      data = null;
+      listener();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** Returns null during server render and the first client render (no localStorage there). */
+export function useAppData(): AppData | null {
+  return useSyncExternalStore(subscribe, getData, () => null);
+}

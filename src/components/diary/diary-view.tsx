@@ -19,18 +19,22 @@ import { AddEntryDialog } from "@/components/diary/add-entry-dialog";
 import { DaySummary } from "@/components/diary/day-summary";
 import { DeleteMealDialog } from "@/components/diary/delete-meal-dialog";
 import { MealCard } from "@/components/diary/meal-card";
-import { diaryActions, useDiaryState } from "@/lib/diary/local-store";
+import { ScanDialog } from "@/components/scanner/scan-dialog";
+import { SyncStatus } from "@/components/sync/sync-status";
+import { diaryActions } from "@/lib/diary/local-store";
 import type { MealSlot } from "@/lib/diary/types";
 import { addDays, fromDateKey, toDateKey } from "@/lib/dates";
 import { DEFAULT_TARGETS, sumMacros } from "@/lib/nutrition";
+import { useAppData } from "@/lib/store/store";
 
 export function DiaryView() {
   const t = useTranslations("diary");
   const format = useFormatter();
-  const state = useDiaryState();
+  const state = useAppData();
   const [date, setDate] = useState(() => toDateKey(new Date()));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addingTo, setAddingTo] = useState<MealSlot | null>(null);
+  const [scanningTo, setScanningTo] = useState<MealSlot | null>(null);
   const [deleting, setDeleting] = useState<MealSlot | null>(null);
 
   const sensors = useSensors(
@@ -76,7 +80,7 @@ export function DiaryView() {
         </Button>
       </header>
 
-      <DaySummary eaten={eaten} target={DEFAULT_TARGETS} />
+      <DaySummary eaten={eaten} target={state.targets ?? DEFAULT_TARGETS} />
 
       <DndContext
         sensors={sensors}
@@ -102,6 +106,7 @@ export function DiaryView() {
                 onMoveDown={() => diaryActions.moveMeal(i, i + 1)}
                 onDelete={() => setDeleting(meal)}
                 onAddEntry={() => setAddingTo(meal)}
+                onScan={() => setScanningTo(meal)}
                 onDeleteEntry={(id) => diaryActions.deleteEntry(id)}
               />
             ))}
@@ -118,13 +123,20 @@ export function DiaryView() {
         {t("addMeal")}
       </Button>
 
-      <p className="text-muted-foreground text-center text-xs">{t("savedLocally")}</p>
+      <SyncStatus className="text-center" />
 
       <AddEntryDialog
         open={addingTo !== null}
         onOpenChange={(o) => !o && setAddingTo(null)}
         mealName={addingTo ? mealName(addingTo) : ""}
         onSave={(entry) => addingTo && diaryActions.addEntry({ ...entry, date, mealId: addingTo.id })}
+      />
+
+      <ScanDialog
+        open={scanningTo !== null}
+        onOpenChange={(o) => !o && setScanningTo(null)}
+        mealName={scanningTo ? mealName(scanningTo) : ""}
+        onSave={(entry) => scanningTo && diaryActions.addEntry({ ...entry, date, mealId: scanningTo.id })}
       />
 
       <DeleteMealDialog

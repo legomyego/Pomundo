@@ -32,8 +32,19 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
   return (
     <html lang={locale} className={`${inter.variable} h-full antialiased`}>
+      <head>
+        {/* Next.js links app/manifest.ts itself, but sends cookies with it only on Vercel previews.
+            Production is behind Vercel Authentication too. On the start page this link
+            comes first, so browsers use it: install the app from there. */}
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+      </head>
       <body className="min-h-full font-sans">
-        <SerwistProvider swUrl="/serwist/sw.js" disable={process.env.NODE_ENV === "development"}>
+        {/* "classic": the default "module" type loads sw.js without cookies, which Vercel Authentication blocks. */}
+        <SerwistProvider
+          swUrl="/serwist/sw.js"
+          disable={process.env.NODE_ENV === "development"}
+          options={{ type: "classic" }}
+        >
           <NextIntlClientProvider>{children}</NextIntlClientProvider>
         </SerwistProvider>
       </body>

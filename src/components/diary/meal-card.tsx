@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Check, GripVertical, MoreVertical, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, GripVertical, MoreVertical, Pencil, Plus, ScanBarcode, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -33,6 +33,7 @@ type Props = {
   onMoveDown: () => void;
   onDelete: () => void;
   onAddEntry: () => void;
+  onScan: () => void;
   onDeleteEntry: (id: string) => void;
 };
 
@@ -103,17 +104,10 @@ export function MealCard(props: Props) {
           <>
             <div className="min-w-0 flex-1">
               <CardTitle className="truncate">{name}</CardTitle>
-              {entries.length > 0 && (
-                <p className="text-muted-foreground mt-1 text-xs tabular-nums">
-                  {t("mealTotal", {
-                    kcal: n(total.kcal),
-                    protein: n(total.protein),
-                    fat: n(total.fat),
-                    carbs: n(total.carbs),
-                  })}
-                </p>
-              )}
             </div>
+            <Button variant="ghost" size="icon" aria-label={t("scan")} onClick={props.onScan}>
+              <ScanBarcode className="size-5" />
+            </Button>
             <Button variant="ghost" size="sm" onClick={props.onAddEntry}>
               <Plus />
               {t("add")}
@@ -166,27 +160,38 @@ export function MealCard(props: Props) {
         {entries.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("empty")}</p>
         ) : (
-          <ul className="divide-y">
-            {entries.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 py-2 text-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate">{e.note ?? t("quickEntry")}</p>
-                  <p className="text-muted-foreground text-xs tabular-nums">
-                    {t("mealTotal", { kcal: n(e.kcal), protein: n(e.protein), fat: n(e.fat), carbs: n(e.carbs) })}
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label={t("deleteEntry")}
-                  onClick={() => props.onDeleteEntry(e.id)}
-                >
-                  <Trash2 />
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p className="text-muted-foreground text-xs tabular-nums">
+              {t("mealTotal", {
+                kcal: n(total.kcal),
+                protein: n(total.protein),
+                fat: n(total.fat),
+                carbs: n(total.carbs),
+              })}
+            </p>
+            <ul className="divide-y">
+              {entries.map((e) => (
+                <li key={e.id} className="flex items-center gap-2 py-2 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">{e.note ?? t("quickEntry")}</p>
+                    <p className="text-muted-foreground text-xs tabular-nums">
+                      {e.grams !== undefined && `${n(e.grams)} ${t("grams")} · `}
+                      {t("mealTotal", { kcal: n(e.kcal), protein: n(e.protein), fat: n(e.fat), carbs: n(e.carbs) })}
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={t("deleteEntry")}
+                    onClick={() => props.onDeleteEntry(e.id)}
+                  >
+                    <Trash2 />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </CardContent>
     </Card>

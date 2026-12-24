@@ -13,12 +13,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SpendingCard } from "@/components/weight/spending-card";
 import { WeightChart } from "@/components/weight/weight-chart";
-import { addDays, fromDateKey, toDateKey } from "@/lib/dates";
+import { addDays, fromDateKey } from "@/lib/dates";
 import { parseNumber } from "@/lib/numbers";
 import { canExtend } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
 import { weightActions } from "@/lib/weight/actions";
 import { weightTrend } from "@/lib/weight/trend";
+import { useToday } from "@/lib/use-today";
 
 const RANGES = [30, 90, null] as const; // days, null = everything
 const HISTORY = 10;
@@ -30,6 +31,7 @@ export function WeightView() {
   const td = useTranslations("diary");
   const format = useFormatter();
   const data = useAppData();
+  const today = useToday();
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
   const [all, setAll] = useState(false);
 
@@ -45,7 +47,6 @@ export function WeightView() {
 
   const kg = (v: number, digits = 1) => format.number(v, { maximumFractionDigits: digits });
   const day = (key: string) => format.dateTime(fromDateKey(key), { day: "numeric", month: "long", year: "numeric" });
-  const today = toDateKey(new Date());
   const trend = weightTrend(data.weights);
   const points = range === null ? trend : trend.filter((p) => p.date > addDays(today, -range));
   const history = [...trend].reverse();
@@ -57,7 +58,7 @@ export function WeightView() {
 
       <Card>
         <CardContent className="space-y-3">
-          <WeightForm today={today} last={last?.kg ?? data.profile.weightKg} />
+          <WeightForm key={today} today={today} last={last?.kg ?? data.profile.weightKg} />
           <p className="text-muted-foreground text-xs">{t("hint")}</p>
         </CardContent>
       </Card>

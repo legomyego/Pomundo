@@ -9,12 +9,11 @@ import { recipeFacts } from "@/lib/recipes/calc";
 import type { Recipe } from "@/lib/recipes/types";
 import type { AppData } from "@/lib/store/data";
 import { change, getData } from "@/lib/store/store";
-import type { StockUse } from "@/lib/diary/types";
 import { move } from "./actions";
 import { withBatch } from "./expiry";
 import { pantryItemId } from "./ids";
 import { spendReservations } from "./reserve";
-import { planIngredients, type StockPlan } from "./stock";
+import { planIngredients, toStockUse, type StockPlan } from "./stock";
 import type { PantryItem, PantryMove } from "./types";
 
 // Cooking for several days: the products go out of the stock and the dish comes in. All moves of one cooking
@@ -64,20 +63,11 @@ export function planCooking(recipe: Recipe, servings: number, pantry: PantryItem
   return grams > 0 ? planIngredients(recipe, grams, (grams * servings) / recipe.servings, pantry, foods) : [];
 }
 
-/** One use per stock item, never more than there is: dry and cooked rice may come from the same package. */
-function toUses(plans: StockPlan[]): StockUse[] {
-  const needed = new Map<PantryItem, number>();
-  for (const { item, grams } of plans) needed.set(item, (needed.get(item) ?? 0) + grams);
-  return [...needed]
-    .map(([item, grams]) => ({ itemId: item.id, grams: Math.min(round2(grams), item.gramsLeft) }))
-    .filter((u) => u.grams > 0);
-}
-
 export function cook(cooking: Cooking, foods: FoodIndex): void {
   const { recipe, servings, grams, bestBefore } = cooking;
   const { pantry, profile, foods: own } = getData();
   const now = new Date().toISOString();
-  const uses = toUses(planCooking(recipe, servings, pantry, foods));
+  const uses = toStockUse(planCooking(recipe, servings, pantry, foods));
 
   const id = stableId(`dish|${recipe.id}`);
   const existing = pantry.find((i) => i.foodId === id);

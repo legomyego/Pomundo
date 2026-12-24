@@ -53,6 +53,7 @@
     "deleteMealWithEntries": "Приём пищи исчезнет из дневника на все дни. Вместе с ним удалятся записи: {count, plural, one {# запись} few {# записи} many {# записей} other {# записи}}.",
     "delete": "Удалить",
     "deleteEntry": "Удалить запись",
+    "entryDeleted": "Удалено: {name}",
     "entryTitle": "Запись в «{meal}»",
     "entryHint": "Введите итог приёма: калории и БЖУ.",
     "entryNote": "Что ели",

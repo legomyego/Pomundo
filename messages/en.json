@@ -53,6 +53,7 @@
     "deleteMealWithEntries": "The meal will disappear from the diary on all days, together with {count, plural, one {# entry} other {# entries}}.",
     "delete": "Delete",
     "deleteEntry": "Delete the entry",
+    "entryDeleted": "Deleted: {name}",
     "entryTitle": "Entry in “{meal}”",
     "entryHint": "Enter the totals of the meal: calories and macros.",
     "entryNote": "What you ate",

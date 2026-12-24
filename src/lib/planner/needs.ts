@@ -2,7 +2,7 @@ import type { FoodIndex } from "@/lib/foods/all-foods";
 import { isDish, isWater } from "@/lib/foods/kinds";
 import { round2 } from "@/lib/numbers";
 import { freeStock } from "@/lib/pantry/reserve";
-import { cookedItem, planStock, recipeNeeds } from "@/lib/pantry/stock";
+import { cookedItem, cookedRatio, planStock, recipeNeeds } from "@/lib/pantry/stock";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { AppData } from "@/lib/store/data";
 import type { PlannedMeal } from "./types";
@@ -39,8 +39,11 @@ export function plannedNeeds(data: Data, foods: FoodIndex, today: string): PlanN
   };
   for (const item of planned) {
     const cooked = item.recipeId ? cookedItem(item.recipeId, pantry, foods) : null;
-    const ready = cooked ? Math.min(cooked.gramsLeft, item.grams) : 0;
-    if (cooked) take(cooked.id, ready);
+    const recipe = cooked && data.recipes.find((r) => r.id === item.recipeId);
+    // Grams of the plan are by the recipe, grams of the stock are of the dish as it was weighed.
+    const ratio = recipe ? cookedRatio(recipe, recipeFacts(recipe, foods).grams, cooked, foods) : 1;
+    const ready = cooked ? Math.min(cooked.gramsLeft / ratio, item.grams) : 0;
+    if (cooked) take(cooked.id, ready * ratio);
     if (item.grams - ready < 1) continue;
     for (const need of products(item, item.grams - ready, data.recipes, foods)) {
       const food = foods.get(need.foodId);

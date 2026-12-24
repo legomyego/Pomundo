@@ -1,5 +1,8 @@
 "use client";
 
+import type { FoodIndex } from "@/lib/foods/all-foods";
+import { isCorrectionOf } from "@/lib/foods/kinds";
+import type { Food } from "@/lib/foods/types";
 import { newId } from "@/lib/ids";
 import { round2 } from "@/lib/numbers";
 import type { Change } from "@/lib/store/data";
@@ -32,8 +35,8 @@ export function eat(uses: StockUse[], diaryEntryId: string): Change[] {
   });
 }
 
-/** Changes that put back what was taken for a diary entry that is being deleted. */
-export function putBack(entryIds: string[]): Change[] {
+/** What was taken for these diary entries and goes back when they are deleted. */
+export function returnedUses(entryIds: string[]): StockUse[] {
   const ids = new Set(entryIds);
   const { moves, pantry } = getData();
   const taken = new Map<string, number>();
@@ -44,11 +47,16 @@ export function putBack(entryIds: string[]): Change[] {
   }
   return [...taken]
     .filter(([itemId, delta]) => delta < 0 && pantry.some((i) => i.id === itemId))
-    .map(([itemId, delta]) => move({ itemId, deltaGrams: -delta, reason: "adjustment" }));
+    .map(([itemId, delta]) => ({ itemId, grams: -delta }));
+}
+
+/** Changes that put back what was taken for diary entries that are being deleted. */
+export function putBack(entryIds: string[]): Change[] {
+  return returnedUses(entryIds).map(({ itemId, grams }) => move({ itemId, deltaGrams: grams, reason: "adjustment" }));
 }
 
 export type Purchase = {
-  foodId: string;
+  food: Food;
   grams: number;
   packageGrams: number;
   /** Paid for all of it. */
@@ -57,18 +65,22 @@ export type Purchase = {
   bestBefore: string | null;
 };
 
+/** remove() leaves no package, unlike "never remind" chosen for a food that is still used. */
+const wasTakenOff = (item: PantryItem) => item.lowThresholdGrams === 0 && item.packageGrams === null;
+
 export const pantryActions = {
-  buy({ foodId, grams, packageGrams, priceCents, bestBefore }: Purchase): void {
+  buy({ food, grams, packageGrams, priceCents, bestBefore }: Purchase, foods: FoodIndex): void {
     const { pantry, profile } = getData();
-    const id = resolveId(foodId);
-    const existing = pantry.find((i) => i.foodId === id);
+    const id = resolveId(food.id);
+    const existing =
+      pantry.find((i) => i.foodId === id) ?? pantry.find((i) => isCorrectionOf(foods.get(i.foodId), food));
     const item: PantryItem = {
       id: existing?.id ?? pantryItemId(profile.householdId, id),
-      foodId: id,
+      foodId: existing?.foodId ?? id,
       gramsLeft: existing?.gramsLeft ?? 0,
       packageGrams,
       // Bought again after it was removed from the stock: watch it again.
-      lowThresholdGrams: existing?.lowThresholdGrams || null,
+      lowThresholdGrams: existing && !wasTakenOff(existing) ? existing.lowThresholdGrams : null,
       batches: withBatch({ gramsLeft: existing?.gramsLeft ?? 0, batches: existing?.batches }, grams, bestBefore),
       createdAt: existing?.createdAt ?? new Date().toISOString(),
     };
@@ -114,7 +126,7 @@ export const pantryActions = {
   remove(item: PantryItem): void {
     change(
       ...(item.gramsLeft > 0 ? [move({ itemId: item.id, deltaGrams: -item.gramsLeft, reason: "adjustment" })] : []),
-      { kind: "pantryItem", op: "put", value: { ...item, lowThresholdGrams: 0 } },
+      { kind: "pantryItem", op: "put", value: { ...item, lowThresholdGrams: 0, packageGrams: null } },
     );
   },
 };

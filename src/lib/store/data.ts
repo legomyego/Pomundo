@@ -285,6 +285,17 @@ export function rebase(server: Snapshot, ownerId: string, outbox: PendingChange[
     ) {
       return data;
     }
+    // The recipe was deleted: the database would refuse a link to nothing.
+    if (change.op === "put" && (change.kind === "entry" || change.kind === "planned") && change.value.recipeId) {
+      const { recipeId } = change.value;
+      if (![...data.recipes, ...data.planRecipes].some((r) => r.id === recipeId)) {
+        const pending: PendingChange =
+          change.kind === "entry"
+            ? { ...change, value: withoutRecipe(change.value) }
+            : { ...change, value: { ...change.value, recipeId: null } };
+        return { ...applyChange(data, pending), outbox: [...data.outbox, pending] };
+      }
+    }
     // The stock item is gone: it became a part of another one when the user joined a family.
     if (
       (change.kind === "move" || change.kind === "reservation") &&

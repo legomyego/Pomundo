@@ -53,6 +53,7 @@
     "deleteMealWithEntries": "Ēdienreize pazudīs no dienasgrāmatas visās dienās. Kopā ar to tiks {count, plural, zero {dzēsti # ieraksti} one {dzēsts # ieraksts} other {dzēsti # ieraksti}}.",
     "delete": "Dzēst",
     "deleteEntry": "Dzēst ierakstu",
+    "entryDeleted": "Dzēsts: {name}",
     "entryTitle": "Ieraksts: {meal}",
     "entryHint": "Ievadiet ēdienreizes kopsummu: kalorijas, olbaltumvielas, taukus un ogļhidrātus.",
     "entryNote": "Ko ēdāt",

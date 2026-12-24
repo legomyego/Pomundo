@@ -65,7 +65,7 @@ export function MeasurementsCard({ data, today }: { data: AppData; today: string
               </ul>
             )}
             {weights.length > 1 && <p>{t("weight", { change: signed(weights.at(-1)!.trend - weights[0].trend) })}</p>}
-            <MeasurementForm today={today} />
+            <MeasurementForm key={today} today={today} />
             {history.length > 0 && (
               <details>
                 <summary className="cursor-pointer font-medium">{t("history")}</summary>

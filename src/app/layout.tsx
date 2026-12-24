@@ -44,6 +44,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           swUrl="/serwist/sw.js"
           disable={process.env.NODE_ENV === "development"}
           options={{ type: "classic" }}
+          // Reloading would drop what is being typed; sync.ts sends the changes when the connection returns.
+          reloadOnOnline={false}
         >
           <NextIntlClientProvider>{children}</NextIntlClientProvider>
         </SerwistProvider>

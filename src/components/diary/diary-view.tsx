@@ -31,14 +31,15 @@ import { SuggestDialog } from "@/components/suggest/suggest-dialog";
 import { SyncStatus } from "@/components/sync/sync-status";
 import { TemplatesDialog, type TemplatePlace } from "@/components/templates/templates-dialog";
 import { PlanCard } from "@/components/trainer/plan-card";
-import { diaryActions } from "@/lib/diary/local-store";
+import { diaryActions, type DeletedEntry } from "@/lib/diary/local-store";
 import type { DiaryEntry, FoodEntryInput, MealSlot } from "@/lib/diary/types";
-import { addDays, fromDateKey, toDateKey } from "@/lib/dates";
+import { addDays, fromDateKey } from "@/lib/dates";
 import { DEFAULT_TARGETS, deviation, sumMacros } from "@/lib/nutrition";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { useAppData } from "@/lib/store/store";
 import { addAgain } from "@/lib/templates/actions";
 import type { TemplateItem } from "@/lib/templates/types";
+import { useToday } from "@/lib/use-today";
 
 export function DiaryView() {
   const t = useTranslations("diary");
@@ -48,7 +49,10 @@ export function DiaryView() {
   const format = useFormatter();
   const state = useAppData();
   const foods = useFoodIndex(state);
-  const [date, setDate] = useState(() => toDateKey(new Date()));
+  const today = useToday();
+  /** null = today, whatever day it is by now. */
+  const [otherDay, setOtherDay] = useState<string | null>(null);
+  const date = otherDay ?? today;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [picking, setPicking] = useState<{ meal: MealSlot; start: FoodDialogStart } | null>(null);
   const [addingTo, setAddingTo] = useState<MealSlot | null>(null);
@@ -58,6 +62,8 @@ export function DiaryView() {
   const [templates, setTemplates] = useState<(TemplatePlace & { mealId: string | null }) | null>(null);
   /** What was just added with one tap, to take it back. */
   const [added, setAdded] = useState<{ date: string; ids: string[]; text: string } | null>(null);
+  /** The entry just deleted, to bring it back. */
+  const [deleted, setDeleted] = useState<DeletedEntry | null>(null);
   const [deleting, setDeleting] = useState<MealSlot | null>(null);
 
   const sensors = useSensors(
@@ -65,7 +71,6 @@ export function DiaryView() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const today = toDateKey(new Date());
   const mealName = useMealName();
 
   if (!state) {
@@ -76,6 +81,11 @@ export function DiaryView() {
   const eaten = sumMacros(dayEntries);
   const before = state.entries.filter((e) => e.date === addDays(date, -1));
   const target = state.profile.targets ?? DEFAULT_TARGETS;
+
+  function setDate(day: string) {
+    setOtherDay(day === today ? null : day);
+    setDeleted(null);
+  }
 
   function saveEntry(entry: FoodEntryInput) {
     if (picking) diaryActions.addEntry({ ...entry, date, mealId: picking.meal.id });
@@ -97,7 +107,7 @@ export function DiaryView() {
   return (
     <div className="space-y-4">
       <header className="flex items-center justify-between">
-        <Button variant="ghost" size="icon" aria-label={t("prevDay")} onClick={() => setDate((d) => addDays(d, -1))}>
+        <Button variant="ghost" size="icon" aria-label={t("prevDay")} onClick={() => setDate(addDays(date, -1))}>
           <ChevronLeft />
         </Button>
         <button type="button" className="text-center" onClick={() => setDate(today)}>
@@ -110,7 +120,7 @@ export function DiaryView() {
             {format.dateTime(fromDateKey(date), { day: "numeric", month: "long", year: "numeric" })}
           </p>
         </button>
-        <Button variant="ghost" size="icon" aria-label={t("nextDay")} onClick={() => setDate((d) => addDays(d, 1))}>
+        <Button variant="ghost" size="icon" aria-label={t("nextDay")} onClick={() => setDate(addDays(date, 1))}>
           <ChevronRight />
         </Button>
       </header>
@@ -215,7 +225,26 @@ export function DiaryView() {
                 onCopyEntry={(entry) =>
                   setCopying({ date, mealId: meal.id, title: entry.note ?? t("quickEntry"), entries: [entry] })
                 }
-                onDeleteEntry={(id) => diaryActions.deleteEntry(id)}
+                onDeleteEntry={(id) => setDeleted(diaryActions.deleteEntry(id))}
+                deleted={
+                  deleted?.entry.date === date && deleted.entry.mealId === meal.id ? (
+                    <div className="bg-muted mb-2 flex items-center gap-2 rounded-md px-3 py-2 text-sm">
+                      <p className="min-w-0 flex-1 break-words" role="status">
+                        {t("entryDeleted", { name: deleted.entry.note ?? t("quickEntry") })}
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          diaryActions.restoreEntry(deleted);
+                          setDeleted(null);
+                        }}
+                      >
+                        {tt("undo")}
+                      </Button>
+                    </div>
+                  ) : null
+                }
               />
             ))}
           </div>

@@ -107,7 +107,7 @@ export function RecipeAmount({ recipe, onSave, ...context }: RecipeAmountContext
             )}
             {plans.length > 0 && (
               <StockChoice label={ts(ready ? "use" : "recipe")} checked={fromStock} onChange={setFromStock}>
-                {grams !== null && plans.map((p) => <PlanLine key={p.item.id} plan={p} foods={foods} />)}
+                {grams !== null && plans.map((p, i) => <PlanLine key={i} plan={p} foods={foods} />)}
                 {!ready && plans.length < new Set(recipe.items.map((i) => i.foodId)).size && (
                   <span className="block">{ts("notAll")}</span>
                 )}

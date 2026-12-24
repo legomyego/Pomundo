@@ -2,7 +2,7 @@
 
 import { newId } from "@/lib/ids";
 import { change, getData, resolveId } from "@/lib/store/store";
-import { eat, putBack } from "@/lib/pantry/actions";
+import { eat, putBack, returnedUses } from "@/lib/pantry/actions";
 import { spendReservations } from "@/lib/pantry/reserve";
 import type { DiaryEntry, MealSlot, StockUse } from "./types";
 
@@ -10,21 +10,28 @@ import type { DiaryEntry, MealSlot, StockUse } from "./types";
 
 type NewEntry = Omit<DiaryEntry, "id" | "createdAt"> & { createdAt?: string; fromStock?: StockUse[] };
 
+/** A deleted entry and what went back to the stock with it. */
+export type DeletedEntry = { entry: DiaryEntry; returned: StockUse[] };
+
 export const diaryActions = {
   /** `fromStock` is taken out of the stock at home. Returns the id of the entry. */
   addEntry({ fromStock = [], createdAt = new Date().toISOString(), ...input }: NewEntry): string {
-    const { meals } = getData();
+    const { meals, recipes, planRecipes } = getData();
     const wanted = resolveId(input.mealId);
     // The meal may have been deleted on another device while the dialog was open.
     const mealId = meals.some((m) => m.id === wanted) || meals.length === 0 ? wanted : meals[0].id;
     const id = newId();
     const eaten = eat(fromStock, id);
+    // Templates and older entries may name a recipe deleted since; the database would refuse the entry.
+    const { recipeId, ...rest } = input;
+    const known = recipeId && [...recipes, ...planRecipes].some((r) => r.id === recipeId);
     change(
       {
         kind: "entry",
         op: "put",
         value: {
-          ...input,
+          ...rest,
+          ...(known && { recipeId }),
           mealId,
           ...(input.foodId && { foodId: resolveId(input.foodId) }),
           ...(eaten.length > 0 && { fromPantry: true }),
@@ -48,8 +55,19 @@ export const diaryActions = {
     change(...putBack(ids), ...ids.map((id) => ({ kind: "entry" as const, op: "delete" as const, id })));
   },
 
-  deleteEntry(id: string): void {
+  /** Returns what restoreEntry() needs to undo it. */
+  deleteEntry(id: string): DeletedEntry | null {
+    const entry = getData().entries.find((e) => e.id === id);
+    if (!entry) return null;
+    const returned = returnedUses([id]);
     diaryActions.deleteEntries([id]);
+    return { entry, returned };
+  },
+
+  /** Under a new id: the moves of the deleted entry must not count for this one. */
+  restoreEntry({ entry, returned }: DeletedEntry): void {
+    const id = newId();
+    change({ kind: "entry", op: "put", value: { ...entry, id } }, ...eat(returned, id));
   },
 
   addMeal(name: string): string {

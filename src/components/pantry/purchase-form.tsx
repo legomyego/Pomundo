@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFoodIndex } from "@/lib/foods/all-foods";
 import { saveFood } from "@/lib/foods/local-store";
 import type { Food, FoodInput } from "@/lib/foods/types";
 import { parseNumber, round2 } from "@/lib/numbers";
@@ -40,6 +41,7 @@ export function PurchaseForm({ food, resolve, packageGrams, onBack, backLabel, o
   const [cost, setCost] = useState("");
   const [bestBefore, setBestBefore] = useState("");
   const data = useAppData();
+  const foods = useFoodIndex(data);
   const [invalid, setInvalid] = useState(false);
 
   const parsedCount = parseNumber(count) ?? 0;
@@ -65,7 +67,10 @@ export function PurchaseForm({ food, resolve, packageGrams, onBack, backLabel, o
     }
     let saved = resolve();
     if (pieces && saved.pieceGrams !== parsedUnit) saved = saveFood({ ...saved, pieceGrams: parsedUnit }, saved.id);
-    pantryActions.buy({ foodId: saved.id, grams, packageGrams: pieces ? grams : parsedUnit, priceCents, bestBefore: bestBefore || null });
+    pantryActions.buy(
+      { food: saved, grams, packageGrams: pieces ? grams : parsedUnit, priceCents, bestBefore: bestBefore || null },
+      foods,
+    );
     onDone();
   }
 

@@ -17,6 +17,13 @@ export const shoppingActions = {
     else add({ foodId: id, grams, text: null });
   },
 
+  /** Missing for one more dish: what the list already has for the other dishes stays. */
+  addMissing(foodId: string, grams: number): void {
+    const id = resolveId(foodId);
+    const existing = getData().shopping.find((s) => s.foodId === id && !s.done);
+    shoppingActions.addFood(id, (existing?.grams ?? 0) + grams);
+  },
+
   setDone(item: ShoppingItem, done: boolean): void {
     change({ kind: "shopping", op: "put", value: { ...item, done } });
   },

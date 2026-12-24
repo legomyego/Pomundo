@@ -140,7 +140,7 @@ function PlanForm({ data, foods, onClose }: Props & { onClose: () => void }) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (uses.length > 0) reserveActions.reserve(uses, { recipeId: recipe.id, label: recipe.name, plannedFor: date });
-    if (buying) for (const l of missing) shoppingActions.addFood(l.foodId, Math.ceil(l.missing));
+    if (buying) for (const l of missing) shoppingActions.addMissing(l.foodId, Math.ceil(l.missing));
     onClose();
   }
 

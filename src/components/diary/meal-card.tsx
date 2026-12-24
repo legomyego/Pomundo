@@ -40,6 +40,8 @@ type Props = {
   quickAdd?: React.ReactNode;
   onCopyEntry: (entry: DiaryEntry) => void;
   onDeleteEntry: (id: string) => void;
+  /** Shown after an entry of this meal was deleted: a way to bring it back. */
+  deleted?: React.ReactNode;
 };
 
 export function MealCard(props: Props) {
@@ -173,6 +175,7 @@ export function MealCard(props: Props) {
       </CardHeader>
 
       <CardContent>
+        {props.deleted}
         {entries.length === 0 ? (
           <div className="space-y-2">
             <p className="text-muted-foreground text-sm">{t("empty")}</p>

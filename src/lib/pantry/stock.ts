@@ -1,6 +1,6 @@
 import type { StockUse } from "@/lib/diary/types";
 import type { FoodIndex } from "@/lib/foods/all-foods";
-import { dishRef } from "@/lib/foods/kinds";
+import { dishRef, isCorrectionOf } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
 import { round2 } from "@/lib/numbers";
 import type { Recipe } from "@/lib/recipes/types";
@@ -60,7 +60,9 @@ export function planStock(food: Food, grams: number, pantry: PantryItem[], foods
   const own =
     pantry.find((i) => i.foodId === food.id && i.gramsLeft > 0) ??
     // The same product saved by somebody else in the family.
-    (food.barcode ? pantry.find((i) => i.gramsLeft > 0 && foods.get(i.foodId)?.barcode === food.barcode) : undefined);
+    (food.barcode ? pantry.find((i) => i.gramsLeft > 0 && foods.get(i.foodId)?.barcode === food.barcode) : undefined) ??
+    // Bought before its data was corrected, or the other way round.
+    pantry.find((i) => i.gramsLeft > 0 && isCorrectionOf(foods.get(i.foodId), food));
   if (own) return { item: own, grams, converted: null };
   if (food.state !== "dry" && food.state !== "cooked") return null;
   const other = food.state === "dry" ? "cooked" : "dry";
@@ -86,6 +88,15 @@ export function cookedItem(recipeId: string, pantry: PantryItem[], foods: FoodIn
   return pantry.find((i) => i.gramsLeft > 0 && foods.get(i.foodId)?.sourceRef === ref) ?? null;
 }
 
+/**
+ * Grams of the cooked dish in a gram of the recipe. The dish was weighed after cooking, so a serving of it
+ * weighs more or less than a serving by the recipe.
+ */
+export function cookedRatio(recipe: Recipe, dishGrams: number, item: PantryItem, foods: FoodIndex): number {
+  const serving = foods.get(item.foodId)?.pieceGrams;
+  return serving && dishGrams > 0 ? (serving * recipe.servings) / dishGrams : 1;
+}
+
 /** What to take when `grams` of the dish are eaten: the dish if it is there, otherwise its ingredients. */
 export function planRecipeStock(
   recipe: Recipe,
@@ -95,7 +106,8 @@ export function planRecipeStock(
   foods: FoodIndex,
 ): StockPlan[] {
   const item = cookedItem(recipe.id, pantry, foods);
-  return item ? [{ item, grams, converted: null }] : planIngredients(recipe, dishGrams, grams, pantry, foods);
+  if (!item) return planIngredients(recipe, dishGrams, grams, pantry, foods);
+  return [{ item, grams: round2(grams * cookedRatio(recipe, dishGrams, item, foods)), converted: null }];
 }
 
 /** The part of the ingredients that went into `grams` of the dish. What is not in stock is left out. */
@@ -113,9 +125,11 @@ export function planIngredients(
   });
 }
 
-/** Never more than there is. */
+/** One use per stock item, never more than there is: dry and cooked rice may come from the same package. */
 export function toStockUse(plans: StockPlan[]): StockUse[] {
-  return plans
-    .map(({ item, grams }) => ({ itemId: item.id, grams: Math.min(grams, item.gramsLeft) }))
+  const needed = new Map<PantryItem, number>();
+  for (const { item, grams } of plans) needed.set(item, (needed.get(item) ?? 0) + grams);
+  return [...needed]
+    .map(([item, grams]) => ({ itemId: item.id, grams: Math.min(round2(grams), item.gramsLeft) }))
     .filter((u) => u.grams > 0);
 }

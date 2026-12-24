@@ -1,5 +1,5 @@
 import type { FoodIndex } from "@/lib/foods/all-foods";
-import { isDish, isWater } from "@/lib/foods/kinds";
+import { isCorrectionOf, isDish, isWater } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
 import type { Recipe } from "@/lib/recipes/types";
 import type { AppData } from "@/lib/store/data";
@@ -18,17 +18,22 @@ export function priceList({ pantry, moves }: Data, foods: FoodIndex): Prices {
   const latest = latestPrices(moves);
   const byId = new Map<string, number>();
   const byBarcode = new Map<string, number>();
+  const bought: { food: Food; price: number }[] = [];
   const byName = new Map<string, { price: number; kcal: number }>();
   for (const item of pantry) {
     const price = latest.get(item.id);
     const food = foods.get(item.foodId);
     if (price === undefined || !food) continue;
     byId.set(food.id, price);
+    bought.push({ food, price });
     if (food.barcode) byBarcode.set(food.barcode, price);
     if (food.state && food.kcal > 0) byName.set(`${food.state}|${food.name}`, { price, kcal: food.kcal });
   }
   return (food) => {
-    const own = byId.get(food.id) ?? (food.barcode ? byBarcode.get(food.barcode) : undefined);
+    const own =
+      byId.get(food.id) ??
+      (food.barcode ? byBarcode.get(food.barcode) : undefined) ??
+      bought.find((b) => isCorrectionOf(b.food, food))?.price;
     if (own !== undefined) return own;
     if (food.state !== "dry" && food.state !== "cooked") return null;
     const other = byName.get(`${food.state === "dry" ? "cooked" : "dry"}|${food.name}`);

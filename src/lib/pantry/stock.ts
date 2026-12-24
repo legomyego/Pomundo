@@ -1,0 +1,104 @@
+import type { StockUse } from "@/lib/diary/types";
+import type { FoodIndex } from "@/lib/foods/all-foods";
+import type { Food } from "@/lib/foods/types";
+import { round2 } from "@/lib/numbers";
+import type { Recipe } from "@/lib/recipes/types";
+import type { PantryItem, PantryMove } from "./types";
+
+const LOW_SHARE = 0.2; // of the package
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Grams at which it is time to buy more. null = the user does not want to be reminded. */
+export function lowThreshold(item: PantryItem): number | null {
+  if (item.lowThresholdGrams === 0) return null;
+  return item.lowThresholdGrams ?? round2((item.packageGrams ?? 0) * LOW_SHARE);
+}
+
+export function isLow(item: PantryItem): boolean {
+  const threshold = lowThreshold(item);
+  return threshold !== null && item.gramsLeft <= threshold;
+}
+
+/** An empty item nobody wants to be reminded of is as good as deleted; its history stays. */
+export function isRemoved(item: PantryItem): boolean {
+  return item.gramsLeft === 0 && item.lowThresholdGrams === 0;
+}
+
+/** Cents per gram in the latest purchase with a price. */
+export function pricePerGram(itemId: string, moves: PantryMove[]): number | null {
+  const latest = moves
+    .filter((m) => m.itemId === itemId && m.reason === "purchase" && m.priceCents !== null && m.deltaGrams > 0)
+    .reduce<PantryMove | null>((a, b) => (a && a.createdAt > b.createdAt ? a : b), null);
+  return latest ? latest.priceCents! / latest.deltaGrams : null;
+}
+
+/** For how many days the rest will last at the pace of the last four weeks. null = too early to say. */
+export function daysLeft(item: PantryItem, moves: PantryMove[], now: number): number | null {
+  const eaten = moves.filter(
+    (m) => m.itemId === item.id && m.reason === "eaten" && now - Date.parse(m.createdAt) < 28 * DAY_MS,
+  );
+  if (eaten.length < 3) return null;
+  const days = (now - Math.min(...eaten.map((m) => Date.parse(m.createdAt)))) / DAY_MS;
+  if (days < 7) return null;
+  const perDay = -eaten.reduce((sum, m) => sum + m.deltaGrams, 0) / days;
+  return perDay > 0 ? Math.floor(item.gramsLeft / perDay) : null;
+}
+
+/** What to take from the stock when `grams` of a food are eaten. */
+export type StockPlan = {
+  item: PantryItem;
+  /** Needed, in the weight the stock is kept in. It may be more than there is. */
+  grams: number;
+  /** The stock is of the dry product and the cooked one was eaten, or the other way round. */
+  converted: Food | null;
+};
+
+/**
+ * Cooking pasta or cereal in water adds weight but no calories, so dry and cooked weights
+ * are converted by calories. Meat loses fat and juice, so raw and cooked are not converted.
+ */
+export function planStock(food: Food, grams: number, pantry: PantryItem[], foods: FoodIndex): StockPlan | null {
+  const own =
+    pantry.find((i) => i.foodId === food.id && i.gramsLeft > 0) ??
+    // The same product saved by somebody else in the family.
+    (food.barcode ? pantry.find((i) => i.gramsLeft > 0 && foods.get(i.foodId)?.barcode === food.barcode) : undefined);
+  if (own) return { item: own, grams, converted: null };
+  if (food.state !== "dry" && food.state !== "cooked") return null;
+  const other = food.state === "dry" ? "cooked" : "dry";
+  for (const item of pantry) {
+    const stocked = foods.get(item.foodId);
+    if (item.gramsLeft > 0 && stocked?.state === other && stocked.name === food.name && stocked.kcal > 0) {
+      return { item, grams: round2((grams * food.kcal) / stocked.kcal), converted: stocked };
+    }
+  }
+  return null;
+}
+
+/** How much of each ingredient went into `grams` of the dish. */
+export function recipeNeeds(recipe: Recipe, dishGrams: number, grams: number): { foodId: string; grams: number }[] {
+  const needed = new Map<string, number>();
+  for (const i of recipe.items) needed.set(i.foodId, (needed.get(i.foodId) ?? 0) + i.grams);
+  return [...needed].map(([foodId, whole]) => ({ foodId, grams: round2((whole * grams) / dishGrams) }));
+}
+
+/** The part of the ingredients that went into `grams` of the dish. What is not in stock is left out. */
+export function planRecipeStock(
+  recipe: Recipe,
+  dishGrams: number,
+  grams: number,
+  pantry: PantryItem[],
+  foods: FoodIndex,
+): StockPlan[] {
+  return recipeNeeds(recipe, dishGrams, grams).flatMap((need) => {
+    const food = foods.get(need.foodId);
+    const plan = food && planStock(food, need.grams, pantry, foods);
+    return plan ? [plan] : [];
+  });
+}
+
+/** Never more than there is. */
+export function toStockUse(plans: StockPlan[]): StockUse[] {
+  return plans
+    .map(({ item, grams }) => ({ itemId: item.id, grams: Math.min(grams, item.gramsLeft) }))
+    .filter((u) => u.grams > 0);
+}

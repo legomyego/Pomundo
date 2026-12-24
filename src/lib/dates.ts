@@ -16,3 +16,12 @@ export function addDays(key: string, days: number): string {
   d.setDate(d.getDate() + days);
   return toDateKey(d);
 }
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((fromDateKey(to).getTime() - fromDateKey(from).getTime()) / 86_400_000);
+}
+
+/** Monday of the week the day is in. */
+export function mondayOf(key: string): string {
+  return addDays(key, -((fromDateKey(key).getDay() + 6) % 7));
+}

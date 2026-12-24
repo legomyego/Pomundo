@@ -2,22 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AmountStep } from "@/components/scanner/amount-step";
+import type { AmountContext } from "@/components/scanner/amount-step";
 import { FoodForm } from "@/components/scanner/food-form";
 import { ScanStep } from "@/components/scanner/scan-step";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import type { FoodEntryInput } from "@/lib/diary/types";
-import { findFoodByBarcode, saveFood } from "@/lib/foods/local-store";
+import { DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { findFoodByBarcode, keepFood, saveFood } from "@/lib/foods/local-store";
 import { emptyDraft, isComplete, type BarcodeLookup, type FoodDraft, type FoodInput } from "@/lib/foods/types";
-import { macrosForGrams } from "@/lib/nutrition";
 
 type Step =
   | { name: "scan" }
@@ -26,43 +17,12 @@ type Step =
   | { name: "form"; reason: "not-found" | "incomplete" | "edit"; code: string; draft: FoodDraft; back: Step }
   | { name: "amount"; code: string; food: FoodInput };
 
-type Props = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  mealName: string;
-  onSave: (entry: FoodEntryInput) => void;
-};
+type RenderAmount = (context: AmountContext) => React.ReactNode;
 
 const SCAN: Step = { name: "scan" };
 
-export function ScanDialog({ open, onOpenChange, mealName, onSave }: Props) {
-  const t = useTranslations("scanner");
-  const td = useTranslations("diary");
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        closeLabel={td("close")}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
-        // Focusing the digits field would open the keyboard over the camera.
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">{t("title", { meal: mealName })}</DialogTitle>
-        </DialogHeader>
-        {/* Unmounts with the dialog, so every opening starts from the camera. */}
-        <ScanFlow
-          onSave={(entry) => {
-            onSave(entry);
-            onOpenChange(false);
-          }}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ScanFlow({ onSave }: { onSave: (entry: FoodEntryInput) => void }) {
+/** Barcode → product → amount. Shown inside a FoodDialog. */
+export function ScanFlow({ amount }: { amount: RenderAmount }) {
   const t = useTranslations("scanner");
   const [step, setStep] = useState<Step>(SCAN);
   const request = useRef<AbortController | null>(null);
@@ -172,24 +132,19 @@ function ScanFlow({ onSave }: { onSave: (entry: FoodEntryInput) => void }) {
       return (
         <>
           <DialogDescription className="sr-only">{t("amount")}</DialogDescription>
-          <AmountStep
+          <Amount
+            render={amount}
             food={step.food}
+            resolve={() => keepFood(step.food)}
             backLabel={t("scanAgain")}
             onBack={backToScan}
             onEdit={() => setStep({ name: "form", reason: "edit", code: step.code, draft: step.food, back: step })}
-            onSave={(grams) => {
-              // A product found in the database is saved only when it is actually used.
-              const food = saveFood(step.food);
-              onSave({
-                ...macrosForGrams(food, grams),
-                note: food.name,
-                foodId: food.id,
-                grams,
-                ...(food.state && { state: food.state }),
-              });
-            }}
           />
         </>
       );
   }
+}
+
+function Amount({ render, ...context }: AmountContext & { render: RenderAmount }) {
+  return render(context);
 }

@@ -38,7 +38,7 @@ export function useSyncStatus(): SyncStatus {
 
 let db: SupabaseClient | null = null;
 let lastRead = 0;
-let running = false;
+let running: Promise<void> | null = null;
 let again = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -64,17 +64,24 @@ async function syncOnce(): Promise<SyncStatus> {
     }
   }
 
-  const rejected = await sendChanges(db, userId, getData().outbox, (saved) => {
-    const ids = new Set(saved.map((c) => c.changeId));
-    const current = getData();
-    setData({ ...current, outbox: current.outbox.filter((c) => !ids.has(c.changeId)) });
-  });
+  const { profile, extended } = getData();
+  const rejected = await sendChanges(
+    { db, userId, householdId: profile.householdId, extended: extended === true },
+    getData().outbox,
+    (saved) => {
+      const ids = new Set(saved.map((c) => c.changeId));
+      const current = getData();
+      setData({ ...current, outbox: current.outbox.filter((c) => !ids.has(c.changeId)) });
+    },
+  );
 
   if (rejected > 0 || Date.now() - lastRead > READ_INTERVAL_MS) {
     const server = await readSnapshot(db, userId);
     // Changes made while we were reading are still in the outbox.
     setData(rebase(server, userId, getData().outbox));
     lastRead = Date.now();
+    // The new tables have just appeared: send what has been waiting for them.
+    if (server.extended && !extended && getData().outbox.length > 0) again = true;
   }
   return rejected > 0 && getData().outbox.length > 0 ? "error" : "synced";
 }
@@ -85,13 +92,20 @@ async function exclusively(run: () => Promise<SyncStatus>): Promise<SyncStatus> 
 }
 
 /** Sends local changes and, at most every 15 seconds, reads what other devices saved. */
-export async function requestSync(): Promise<void> {
-  if (!isSupabaseConfigured()) return;
-  if (running) {
-    again = true;
-    return;
-  }
-  running = true;
+export function requestSync(): Promise<void> {
+  if (!isSupabaseConfigured()) return Promise.resolve();
+  if (running) again = true;
+  else running = run().finally(() => (running = null));
+  return running;
+}
+
+/** Saves everything and reads the database again, for changes that are made in the database itself. */
+export async function syncNow(): Promise<void> {
+  lastRead = 0;
+  await requestSync();
+}
+
+async function run(): Promise<void> {
   clearTimeout(retryTimer);
   try {
     do {
@@ -104,8 +118,6 @@ export async function requestSync(): Promise<void> {
     if (!offline) console.error("Sync failed:", e);
     setStatus(offline ? "offline" : "error");
     retryTimer = setTimeout(requestSync, RETRY_MS);
-  } finally {
-    running = false;
   }
 }
 

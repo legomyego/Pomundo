@@ -1,6 +1,9 @@
 import type { MealSlot } from "@/lib/diary/types";
 import type { Meal } from "@/lib/nutrition";
-import { enqueue, rebase, type AppData, type Change, type PendingChange, type Snapshot } from "./data";
+import { pantryItemId } from "@/lib/pantry/ids";
+import type { Profile } from "@/lib/profile/types";
+import { weightId } from "@/lib/weight/ids";
+import { enqueue, PROFILE_ID, rebase, type AppData, type Change, type PendingChange, type Snapshot } from "./data";
 
 /** Names that handle_new_user() in supabase/migrations gives to the meals of a new user. */
 export const DATABASE_MEAL_NAMES: Record<Meal, string> = {
@@ -31,7 +34,7 @@ function isUntouched(server: Snapshot): boolean {
  * First sign-in in this browser: what was recorded without an account is added to the database.
  * A new account takes over the browser's meal list as is. An account in use keeps its own list,
  * and meals are matched by name.
- * `aliases` maps browser ids of meals and foods to the database ids that replaced them.
+ * `aliases` maps browser ids of meals, foods and stock items to the database ids that replaced them.
  */
 export function importLocalData(
   local: AppData,
@@ -75,6 +78,34 @@ export function importLocalData(
     else changes.push({ kind: "food", op: "put", value: food });
   }
 
+  const foodId = (id: string) => aliases.get(id) ?? id;
+
+  for (const recipe of local.recipes) {
+    const items = recipe.items.map((i) => ({ ...i, foodId: foodId(i.foodId) }));
+    changes.push({ kind: "recipe", op: "put", value: { ...recipe, items } });
+  }
+
+  // What is already in the database wins, only the blanks are filled in.
+  const blanks = Object.entries(local.profile).filter(
+    ([key, value]) => key !== "householdId" && value !== null && server.profile[key as keyof Profile] === null,
+  );
+  if (blanks.length > 0) {
+    changes.push({ kind: "profile", op: "put", value: { id: PROFILE_ID, patch: Object.fromEntries(blanks) } });
+  }
+
+  for (const item of local.pantry) {
+    const newFoodId = foodId(item.foodId);
+    const match = server.pantry.find((i) => i.foodId === newFoodId);
+    const id = match?.id ?? pantryItemId(server.profile.householdId, newFoodId);
+    aliases.set(item.id, id);
+    if (!match) changes.push({ kind: "pantryItem", op: "put", value: { ...item, id, foodId: newFoodId } });
+  }
+
+  for (const item of local.shopping) {
+    const value = { ...item, foodId: item.foodId && foodId(item.foodId) };
+    changes.push({ kind: "shopping", op: "put", value });
+  }
+
   for (const entry of local.entries) {
     changes.push({
       kind: "entry",
@@ -82,9 +113,33 @@ export function importLocalData(
       value: {
         ...entry,
         mealId: aliases.get(entry.mealId) ?? entry.mealId,
-        ...(entry.foodId && { foodId: aliases.get(entry.foodId) ?? entry.foodId }),
+        ...(entry.foodId && { foodId: foodId(entry.foodId) }),
       },
     });
+  }
+
+  for (const move of local.moves) {
+    changes.push({ kind: "move", op: "put", value: { ...move, itemId: aliases.get(move.itemId) ?? move.itemId } });
+  }
+
+  for (const w of local.weights) {
+    // What is already in the database wins.
+    if (server.weights.some((s) => s.date === w.date)) continue;
+    changes.push({ kind: "weight", op: "put", value: { ...w, id: weightId(ownerId, w.date) } });
+  }
+
+  const mealId = (id: string) => aliases.get(id) ?? id;
+  for (const template of local.templates) {
+    const items = template.items.map((i) => ({
+      ...i,
+      mealId: mealId(i.mealId),
+      ...(i.foodId && { foodId: foodId(i.foodId) }),
+    }));
+    changes.push({ kind: "template", op: "put", value: { ...template, items } });
+  }
+  for (const p of local.planned) {
+    const value = { ...p, mealId: mealId(p.mealId), foodId: p.foodId && foodId(p.foodId) };
+    changes.push({ kind: "planned", op: "put", value });
   }
 
   const outbox = [...changes, ...deletions].reduce<PendingChange[]>(enqueue, []);

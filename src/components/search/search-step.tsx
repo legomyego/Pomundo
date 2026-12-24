@@ -6,21 +6,36 @@ import { Calculator, Plus, ScanBarcode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { DiaryEntry } from "@/lib/diary/types";
-import { searchFoods } from "@/lib/foods/search";
+import { useFoodIndex } from "@/lib/foods/all-foods";
+import { searchFoods, searchRecipes } from "@/lib/foods/search";
 import type { CatalogFood, Food } from "@/lib/foods/types";
+import type { Macros } from "@/lib/nutrition";
+import { recipeFacts } from "@/lib/recipes/calc";
+import type { Recipe } from "@/lib/recipes/types";
 
 type Props = {
   query: string;
   onQueryChange: (query: string) => void;
-  data: { foods: Food[]; entries: DiaryEntry[] };
+  data: { foods: Food[]; usedFoods: Food[]; entries: DiaryEntry[]; recipes: Recipe[] };
   catalog: CatalogFood[];
   onPick: (food: Food) => void;
+  onPickRecipe?: (recipe: Recipe) => void;
   onCreate: () => void;
-  onScan: () => void;
-  onQuickEntry: () => void;
+  onScan?: () => void;
+  onQuickEntry?: () => void;
 };
 
-export function SearchStep({ query, onQueryChange, data, catalog, onPick, onCreate, onScan, onQuickEntry }: Props) {
+export function SearchStep({
+  query,
+  onQueryChange,
+  data,
+  catalog,
+  onPick,
+  onPickRecipe,
+  onCreate,
+  onScan,
+  onQuickEntry,
+}: Props) {
   const t = useTranslations("search");
   const td = useTranslations("diary");
   const tf = useTranslations("food");
@@ -37,6 +52,10 @@ export function SearchStep({ query, onQueryChange, data, catalog, onPick, onCrea
       }),
     [query, foods, entries, catalog, tf],
   );
+  const index = useFoodIndex(data);
+  const recipes = onPickRecipe ? searchRecipes(query, data.recipes, entries) : [];
+  const total = (m: Macros) =>
+    td("mealTotal", { kcal: n(m.kcal), protein: n(m.protein), fat: n(m.fat), carbs: n(m.carbs) });
   const searching = query.trim() !== "";
 
   return (
@@ -57,17 +76,46 @@ export function SearchStep({ query, onQueryChange, data, catalog, onPick, onCrea
           <Plus />
           {t("create")}
         </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onScan}>
-          <ScanBarcode />
-          {t("scan")}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onQuickEntry}>
-          <Calculator />
-          {t("quickEntry")}
-        </Button>
+        {onScan && (
+          <Button type="button" variant="outline" size="sm" onClick={onScan}>
+            <ScanBarcode />
+            {t("scan")}
+          </Button>
+        )}
+        {onQuickEntry && (
+          <Button type="button" variant="outline" size="sm" onClick={onQuickEntry}>
+            <Calculator />
+            {t("quickEntry")}
+          </Button>
+        )}
       </div>
 
       {catalog.length === 0 && <p className="text-muted-foreground text-sm">{t("noCatalog")}</p>}
+
+      {recipes.length > 0 && (
+        <section>
+          <p className="text-muted-foreground text-sm">{t("recipes")}</p>
+          <ul className="max-h-[25dvh] divide-y overflow-y-auto" aria-label={t("recipes")}>
+            {recipes.map((recipe) => {
+              const facts = recipeFacts(recipe, index);
+              return (
+                <li key={recipe.id}>
+                  <button
+                    type="button"
+                    className="hover:bg-accent focus-visible:bg-accent w-full rounded-sm px-1 py-2 text-left text-sm outline-none"
+                    onClick={() => onPickRecipe?.(recipe)}
+                  >
+                    <span className="block break-words">{recipe.name}</span>
+                    <span className="text-muted-foreground block text-xs tabular-nums">
+                      {t("perServing", { total: total(facts.perServing) })}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {results.length > 0 ? (
         <>
@@ -86,19 +134,14 @@ export function SearchStep({ query, onQueryChange, data, catalog, onPick, onCrea
                   </span>
                   <span className="text-muted-foreground block text-xs tabular-nums">
                     {food.brand && `${food.brand} · `}
-                    {td("mealTotal", {
-                      kcal: n(food.kcal),
-                      protein: n(food.protein),
-                      fat: n(food.fat),
-                      carbs: n(food.carbs),
-                    })}
+                    {total(food)}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         </>
-      ) : (
+      ) : recipes.length > 0 ? null : (
         <p className="text-muted-foreground py-2 text-sm" role="status">
           {searching ? t("nothing") : t("start")}
         </p>

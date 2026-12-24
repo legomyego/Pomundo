@@ -1,11 +1,10 @@
+import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
+import { LOCALE_COOKIE, toLocale } from "./locales";
 
-// Russian only for now. Latvian and English will be added as messages/lv.json
-// and messages/en.json; the locale will then come from the user's profile or a cookie.
-export const defaultLocale = "ru";
-
+// The language is chosen on the Profile screen and kept in a cookie, so each device has its own.
 export default getRequestConfig(async () => {
-  const locale = defaultLocale;
+  const locale = toLocale((await cookies()).get(LOCALE_COOKIE)?.value);
   return {
     locale,
     timeZone: "Europe/Riga",

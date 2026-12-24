@@ -1,7 +1,5 @@
-import { getTranslations } from "next-intl/server";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { ShoppingView } from "@/components/shopping/shopping-view";
 
-export default async function ShoppingPage() {
-  const t = await getTranslations("shopping");
-  return <PlaceholderPage title={t("title")} />;
+export default function ShoppingPage() {
+  return <ShoppingView />;
 }

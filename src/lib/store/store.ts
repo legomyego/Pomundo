@@ -3,7 +3,8 @@
 import { useSyncExternalStore } from "react";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import type { Food } from "@/lib/foods/types";
-import { applyChange, emptyData, enqueue, type AppData, type Change } from "./data";
+import type { Macros } from "@/lib/nutrition";
+import { applyChange, emptyData, enqueue, unlinkMoves, type AppData, type Change } from "./data";
 
 // The app always reads and writes this browser copy (localStorage), so it works offline.
 // sync.ts sends the changes to Supabase and brings back what other devices saved.
@@ -50,9 +51,17 @@ function readOldFormat(): AppData | null {
   };
 }
 
+/** A copy saved by an earlier version of the app lacks what was added later. */
+function complete(saved: (Partial<AppData> & { targets?: Macros | null }) | null): AppData | null {
+  if (saved?.version !== 2) return null;
+  const { targets, ...rest } = saved;
+  const data = { ...emptyData(), ...rest };
+  return targets && !saved.profile ? { ...data, profile: { ...data.profile, targets } } : data;
+}
+
 function load(): AppData {
-  const saved = readJson<AppData>(STORAGE_KEY);
-  if (saved?.version === 2) return saved;
+  const saved = complete(readJson(STORAGE_KEY));
+  if (saved) return saved;
   const initial = readOldFormat() ?? emptyData();
   if (writeJson(STORAGE_KEY, initial)) {
     window.localStorage.removeItem(OLD_DIARY_KEY);
@@ -79,7 +88,7 @@ export function change(...changes: Change[]) {
   setData({
     ...next,
     // Without an owner there is nothing to queue: the first sign-in takes everything.
-    outbox: current.ownerId ? changes.reduce(enqueue, current.outbox) : [],
+    outbox: current.ownerId ? unlinkMoves(changes.reduce(enqueue, current.outbox), next.entries) : [],
   });
   onLocalChange();
 }
@@ -100,8 +109,7 @@ export function resolveId(id: string): string {
 export function switchOwner(ownerId: string) {
   const current = getData();
   if (current.ownerId) writeJson(`${STORAGE_KEY}:${current.ownerId}`, current);
-  const own = readJson<AppData>(`${STORAGE_KEY}:${ownerId}`);
-  setData(own?.version === 2 ? own : { ...emptyData(), ownerId });
+  setData(complete(readJson(`${STORAGE_KEY}:${ownerId}`)) ?? { ...emptyData(), ownerId });
 }
 
 function subscribe(listener: () => void) {

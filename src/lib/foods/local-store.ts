@@ -6,8 +6,17 @@ import type { Food, FoodInput } from "./types";
 
 // Foods the user has already met. They live in the browser copy; src/lib/store saves them to Supabase.
 
+const findOwn = (barcode: string) => getData().foods.find((f) => f.barcode === barcode) ?? null;
+
+/** The user's own product, or the one the family already has in stock. */
 export function findFoodByBarcode(barcode: string): Food | null {
-  return getData().foods.find((f) => f.barcode === barcode) ?? null;
+  return findOwn(barcode) ?? getData().usedFoods.find((f) => f.barcode === barcode) ?? null;
+}
+
+/** A product that is about to be used. One of the family's is used as it is, others are saved as the user's own. */
+export function keepFood(food: FoodInput): Food {
+  const family = "id" in food ? getData().usedFoods.find((f) => f.id === food.id) : undefined;
+  return family ?? saveFood(food);
 }
 
 /**
@@ -16,8 +25,7 @@ export function findFoodByBarcode(barcode: string): Food | null {
  */
 export function saveFood(input: FoodInput, id: string | null = null): Food {
   const existing =
-    (id && getData().foods.find((f) => f.id === resolveId(id))) ||
-    (input.barcode ? findFoodByBarcode(input.barcode) : null);
+    (id && getData().foods.find((f) => f.id === resolveId(id))) || (input.barcode ? findOwn(input.barcode) : null);
   const food: Food = {
     ...input,
     id: existing?.id ?? newId(),

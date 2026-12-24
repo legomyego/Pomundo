@@ -2,31 +2,54 @@
 
 import { newId } from "@/lib/ids";
 import { change, getData, resolveId } from "@/lib/store/store";
-import type { DiaryEntry, MealSlot } from "./types";
+import { eat, putBack } from "@/lib/pantry/actions";
+import { spendReservations } from "@/lib/pantry/reserve";
+import type { DiaryEntry, MealSlot, StockUse } from "./types";
 
 // Diary actions. They change the browser copy at once; src/lib/store saves it to Supabase.
 
+type NewEntry = Omit<DiaryEntry, "id" | "createdAt"> & { createdAt?: string; fromStock?: StockUse[] };
+
 export const diaryActions = {
-  addEntry(input: Omit<DiaryEntry, "id" | "createdAt">): void {
+  /** `fromStock` is taken out of the stock at home. Returns the id of the entry. */
+  addEntry({ fromStock = [], createdAt = new Date().toISOString(), ...input }: NewEntry): string {
     const { meals } = getData();
     const wanted = resolveId(input.mealId);
     // The meal may have been deleted on another device while the dialog was open.
     const mealId = meals.some((m) => m.id === wanted) || meals.length === 0 ? wanted : meals[0].id;
-    change({
-      kind: "entry",
-      op: "put",
-      value: {
-        ...input,
-        mealId,
-        ...(input.foodId && { foodId: resolveId(input.foodId) }),
-        id: newId(),
-        createdAt: new Date().toISOString(),
+    const id = newId();
+    const eaten = eat(fromStock, id);
+    change(
+      {
+        kind: "entry",
+        op: "put",
+        value: {
+          ...input,
+          mealId,
+          ...(input.foodId && { foodId: resolveId(input.foodId) }),
+          ...(eaten.length > 0 && { fromPantry: true }),
+          id,
+          createdAt,
+        },
       },
-    });
+      ...eaten,
+      ...(input.recipeId ? spendReservations(input.recipeId, fromStock) : []),
+    );
+    return id;
+  },
+
+  /** Adds entries that already have their ids, all at once. */
+  importEntries(entries: DiaryEntry[]): void {
+    change(...entries.map((value) => ({ kind: "entry" as const, op: "put" as const, value })));
+  },
+
+  /** What was taken from the stock for these entries goes back. */
+  deleteEntries(ids: string[]): void {
+    change(...putBack(ids), ...ids.map((id) => ({ kind: "entry" as const, op: "delete" as const, id })));
   },
 
   deleteEntry(id: string): void {
-    change({ kind: "entry", op: "delete", id });
+    diaryActions.deleteEntries([id]);
   },
 
   addMeal(name: string): string {

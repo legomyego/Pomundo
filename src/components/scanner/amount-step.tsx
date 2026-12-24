@@ -7,23 +7,56 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Food, FoodInput } from "@/lib/foods/types";
-import { parseNumber } from "@/lib/numbers";
-import { macrosForGrams } from "@/lib/nutrition";
+import { parseNumber, round2 } from "@/lib/numbers";
+import { macrosForGrams, type Macros } from "@/lib/nutrition";
 
 const MAX_GRAMS = 10_000;
 
-type Props = {
+export type QuickAmount = { label: string; grams: number };
+
+/** A food that was found and now needs an amount. What the amount is for depends on the screen. */
+export type AmountContext = {
   food: FoodInput;
-  onSave: (grams: number) => void;
-  onEdit: () => void;
+  /** The food with its id. A product found by barcode is saved only when it is actually used. */
+  resolve: () => Food;
   backLabel: string;
   onBack: () => void;
+  onEdit: () => void;
+  variants?: Food[];
+  onVariant?: (food: Food) => void;
+};
+
+type Props = {
+  food: Pick<FoodInput, "name"> & Macros & Partial<FoodInput>;
+  onSave: (grams: number) => void;
+  onEdit?: () => void;
+  backLabel: string;
+  onBack: () => void;
+  submitLabel: string;
+  /** Replaces the usual question, which depends on the state of the food. */
+  amountLabel?: string;
+  /** Buttons that fill in the amount, before those for a piece and a package. */
+  quick?: QuickAmount[];
+  /** More controls under the amount. grams = null while the amount is not valid. */
+  extra?: (grams: number | null) => React.ReactNode;
   /** The same food weighed raw, dry or cooked, to switch between. */
   variants?: Food[];
   onVariant?: (food: Food) => void;
 };
 
-export function AmountStep({ food, onSave, onEdit, backLabel, onBack, variants = [], onVariant }: Props) {
+export function AmountStep({
+  food,
+  onSave,
+  onEdit,
+  backLabel,
+  onBack,
+  submitLabel,
+  amountLabel,
+  quick = [],
+  extra,
+  variants = [],
+  onVariant,
+}: Props) {
   const t = useTranslations("scanner");
   const td = useTranslations("diary");
   const tf = useTranslations("food");
@@ -33,13 +66,25 @@ export function AmountStep({ food, onSave, onEdit, backLabel, onBack, variants =
 
   const grams = parseNumber(value);
   const valid = grams !== null && grams > 0 && grams <= MAX_GRAMS;
-  const total = (m: { kcal: number; protein: number; fat: number; carbs: number }, digits: number) => {
+  const total = (m: Macros, digits: number) => {
     const n = (v: number) => format.number(v, { maximumFractionDigits: digits });
     return td("mealTotal", { kcal: n(m.kcal), protein: n(m.protein), fat: n(m.fat), carbs: n(m.carbs) });
   };
 
+  const { pieceGrams, packageGrams } = food;
+  const picks: QuickAmount[] = [
+    ...quick,
+    ...(pieceGrams ? [1, 2].map((n) => ({ label: t("pieces", { n, grams: pieceGrams * n }), grams: pieceGrams * n })) : []),
+    ...(packageGrams
+      ? [
+          { label: t("wholePackage", { grams: packageGrams }), grams: packageGrams },
+          { label: t("halfPackage", { grams: packageGrams / 2 }), grams: packageGrams / 2 },
+        ]
+      : []),
+  ];
+
   const pick = (g: number) => {
-    setValue(String(g).replace(".", ","));
+    setValue(String(round2(g)).replace(".", ","));
     setInvalid(false);
   };
 
@@ -69,9 +114,11 @@ export function AmountStep({ food, onSave, onEdit, backLabel, onBack, variants =
             </a>
           )}
           {food.source === "usda" && <span className="text-muted-foreground text-xs">{t("sourceUsda")}</span>}
-          <Button type="button" variant="link" size="sm" className="px-0" onClick={onEdit}>
-            {t("edit")}
-          </Button>
+          {onEdit && (
+            <Button type="button" variant="link" size="sm" className="px-0" onClick={onEdit}>
+              {t("edit")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -93,7 +140,9 @@ export function AmountStep({ food, onSave, onEdit, backLabel, onBack, variants =
       )}
 
       <div className="grid gap-2">
-        <Label htmlFor="food-amount">{food.state ? tf(`amount.${food.state}`) : t("amount")}</Label>
+        <Label htmlFor="food-amount">
+          {amountLabel ?? (food.state ? tf(`amount.${food.state}`) : t("amount"))}
+        </Label>
         <Input
           id="food-amount"
           autoFocus
@@ -106,14 +155,13 @@ export function AmountStep({ food, onSave, onEdit, backLabel, onBack, variants =
           }}
           aria-invalid={invalid || undefined}
         />
-        {food.packageGrams !== null && (
+        {picks.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => pick(food.packageGrams!)}>
-              {t("wholePackage", { grams: food.packageGrams })}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => pick(food.packageGrams! / 2)}>
-              {t("halfPackage", { grams: food.packageGrams / 2 })}
-            </Button>
+            {picks.map((p) => (
+              <Button key={p.label} type="button" variant="outline" size="sm" onClick={() => pick(p.grams)}>
+                {p.label}
+              </Button>
+            ))}
           </div>
         )}
         <p className="min-h-5 text-sm font-medium tabular-nums" aria-live="polite">
@@ -126,11 +174,13 @@ export function AmountStep({ food, onSave, onEdit, backLabel, onBack, variants =
         )}
       </div>
 
+      {extra?.(valid ? grams : null)}
+
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onBack}>
           {backLabel}
         </Button>
-        <Button type="submit">{t("addToDiary")}</Button>
+        <Button type="submit">{submitLabel}</Button>
       </DialogFooter>
     </form>
   );

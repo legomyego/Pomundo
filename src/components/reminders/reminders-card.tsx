@@ -1,0 +1,163 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/select";
+import {
+  loadReminders,
+  RemindersError,
+  saveSettings,
+  sendTest,
+  subscribe,
+  unsubscribe,
+  type ReminderSettings,
+  type ReminderState,
+} from "@/lib/reminders/push";
+
+type Notice = "saved" | "test_sent" | "test_nobody" | RemindersError["reason"];
+
+/** Push reminders about what to buy. */
+export function RemindersCard() {
+  const t = useTranslations("reminders");
+  const [state, setState] = useState<ReminderState | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadReminders()
+      .catch((): ReminderState => ({ kind: "failed" }))
+      .then((next) => active && setState(next));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!state || state.kind === "signed_out") return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("title")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-muted-foreground">{t("hint")}</p>
+        {state.kind === "ready" ? <Controls initial={state} /> : <p>{t(state.kind)}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Controls({ initial }: { initial: Extract<ReminderState, { kind: "ready" }> }) {
+  const t = useTranslations("reminders");
+  const format = useFormatter();
+  const [settings, setSettings] = useState(initial.settings);
+  const [subscribed, setSubscribed] = useState(initial.subscribed);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const on = subscribed && settings.enabled;
+
+  async function run(action: () => Promise<Notice | null>) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      setNotice(await action());
+    } catch (e) {
+      setNotice(e instanceof RemindersError ? e.reason : "failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const turnOn = () =>
+    run(async () => {
+      await subscribe();
+      const next = { ...settings, enabled: true };
+      await saveSettings(next);
+      setSettings(next);
+      setSubscribed(true);
+      return "saved";
+    });
+
+  const turnOff = () =>
+    run(async () => {
+      await unsubscribe();
+      setSubscribed(false);
+      return null;
+    });
+
+  const update = (patch: Partial<ReminderSettings>) =>
+    run(async () => {
+      const next = { ...settings, ...patch };
+      await saveSettings(next);
+      setSettings(next);
+      return "saved";
+    });
+
+  // 2024-01-01 was a Monday.
+  const weekdayName = (day: number) => format.dateTime(new Date(2024, 0, day), { weekday: "long" });
+
+  return (
+    <>
+      {on ? (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="reminder-day">{t("day")}</Label>
+              <NativeSelect
+                id="reminder-day"
+                disabled={busy}
+                value={settings.weekday ?? ""}
+                onChange={(e) => update({ weekday: e.target.value ? Number(e.target.value) : null })}
+              >
+                <option value="">{t("everyDay")}</option>
+                {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                  <option key={day} value={day}>
+                    {weekdayName(day)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="reminder-hour">{t("hour")}</Label>
+              <NativeSelect
+                id="reminder-hour"
+                disabled={busy}
+                value={settings.hour}
+                onChange={(e) => update({ hour: Number(e.target.value) })}
+              >
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <option key={hour} value={hour}>
+                    {`${String(hour).padStart(2, "0")}:00`}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => run(async () => ((await sendTest()) > 0 ? "test_sent" : "test_nobody"))}
+            >
+              {t("test")}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={turnOff}>
+              {t("turnOff")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button className="w-full" disabled={busy} onClick={turnOn}>
+          {t("turnOn")}
+        </Button>
+      )}
+      {notice && (
+        <p role="status" className={["saved", "test_sent"].includes(notice) ? undefined : "text-destructive"}>
+          {t(`notice.${notice}`)}
+        </p>
+      )}
+    </>
+  );
+}

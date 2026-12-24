@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Check, GripVertical, MoreVertical, Pencil, Plus, ScanBarcode, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, GripVertical, MoreVertical, Pencil, Plus, ScanBarcode, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -34,12 +34,19 @@ type Props = {
   onDelete: () => void;
   onAddEntry: () => void;
   onScan: () => void;
+  onCopy: () => void;
+  onTemplates: () => void;
+  /** Shown in an empty meal: ways to fill it with one tap. */
+  quickAdd?: React.ReactNode;
+  onCopyEntry: (entry: DiaryEntry) => void;
   onDeleteEntry: (id: string) => void;
 };
 
 export function MealCard(props: Props) {
   const { id, name, entries, isFirst, isLast, editing } = props;
   const t = useTranslations("diary");
+  const tc = useTranslations("copy");
+  const tt = useTranslations("templates");
   const tf = useTranslations("food");
   const format = useFormatter();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -138,6 +145,14 @@ export function MealCard(props: Props) {
                   <Pencil />
                   {t("rename")}
                 </DropdownMenuItem>
+                <DropdownMenuItem disabled={entries.length === 0} onSelect={props.onCopy}>
+                  <Copy />
+                  {tc("wholeMeal")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={props.onTemplates}>
+                  <BookmarkPlus />
+                  {tt("open")}
+                </DropdownMenuItem>
                 <DropdownMenuItem disabled={isFirst} onSelect={props.onMoveUp}>
                   <ArrowUp />
                   {t("moveUp")}
@@ -159,7 +174,10 @@ export function MealCard(props: Props) {
 
       <CardContent>
         {entries.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("empty")}</p>
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-sm">{t("empty")}</p>
+            {props.quickAdd}
+          </div>
         ) : (
           <>
             <p className="text-muted-foreground text-xs tabular-nums">
@@ -174,13 +192,23 @@ export function MealCard(props: Props) {
               {entries.map((e) => (
                 <li key={e.id} className="flex items-center gap-2 py-2 text-sm">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate">{e.note ?? t("quickEntry")}</p>
+                    <p className="line-clamp-4 break-words">{e.note ?? t("quickEntry")}</p>
                     <p className="text-muted-foreground text-xs tabular-nums">
                       {e.grams !== undefined &&
                         `${n(e.grams)} ${t("grams")}${e.state ? ` (${tf(`stateWeight.${e.state}`)})` : ""} · `}
                       {t("mealTotal", { kcal: n(e.kcal), protein: n(e.protein), fat: n(e.fat), carbs: n(e.carbs) })}
                     </p>
                   </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={tc("entry")}
+                    title={tc("entry")}
+                    onClick={() => props.onCopyEntry(e)}
+                  >
+                    <Copy />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"

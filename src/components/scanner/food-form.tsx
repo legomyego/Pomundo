@@ -34,6 +34,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
   const [name, setName] = useState(draft.name ?? "");
   const [brand, setBrand] = useState(draft.brand ?? "");
   const [packageGrams, setPackageGrams] = useState(show(draft.packageGrams));
+  const [pieceGrams, setPieceGrams] = useState(show(draft.pieceGrams ?? null));
   const [values, setValues] = useState<Record<Nutrient, string>>({
     kcal: show(draft.kcal),
     protein: show(draft.protein),
@@ -48,8 +49,9 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
     // Empty becomes NaN here: an unknown value must not be saved as 0.
     const [kcal, protein, fat, carbs] = NUTRIENTS.map(({ key }) => parseNumber(values[key]) ?? NaN);
     const pack = parseNumber(packageGrams);
+    const piece = parseNumber(pieceGrams);
     // Labels are rounded, so the sum may go slightly over 100 g.
-    if (!name.trim() || !(kcal <= 900) || !(protein + fat + carbs <= 101) || Number.isNaN(pack)) {
+    if (!name.trim() || !(kcal <= 900) || !(protein + fat + carbs <= 101) || Number.isNaN(pack) || Number.isNaN(piece)) {
       setInvalid(true);
       return;
     }
@@ -58,6 +60,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
       name: name.trim(),
       brand: brand.trim() || null,
       packageGrams: pack || null,
+      pieceGrams: piece || null,
       state,
       kcal,
       protein,
@@ -74,11 +77,12 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
         <Input id="food-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
       </div>
 
+      <div className="grid gap-2">
+        <Label htmlFor="food-brand">{t("brand")}</Label>
+        <Input id="food-brand" value={brand} onChange={(e) => setBrand(e.target.value)} autoComplete="off" />
+      </div>
+
       <div className="grid grid-cols-2 items-end gap-3">
-        <div className="grid gap-2">
-          <Label htmlFor="food-brand">{t("brand")}</Label>
-          <Input id="food-brand" value={brand} onChange={(e) => setBrand(e.target.value)} autoComplete="off" />
-        </div>
         <div className="grid gap-2">
           <Label htmlFor="food-package">{t("packageGrams")}</Label>
           <Input
@@ -86,6 +90,16 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
             inputMode="decimal"
             value={packageGrams}
             onChange={(e) => setPackageGrams(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="food-piece">{t("pieceGrams")}</Label>
+          <Input
+            id="food-piece"
+            inputMode="decimal"
+            value={pieceGrams}
+            onChange={(e) => setPieceGrams(e.target.value)}
             autoComplete="off"
           />
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -13,7 +14,7 @@ const ROWS = [
   { key: "carbs", label: "carbs", unit: "grams" },
 ] as const;
 
-export function DaySummary({ eaten, target }: { eaten: Macros; target: Macros }) {
+export function DaySummary({ eaten, target, children }: { eaten: Macros; target: Macros; children?: ReactNode }) {
   const t = useTranslations("diary");
   const format = useFormatter();
   const diff = deviation(eaten, target);
@@ -46,6 +47,7 @@ export function DaySummary({ eaten, target }: { eaten: Macros; target: Macros })
             <Progress value={(eaten[key] / target[key]) * 100} aria-label={t(label)} />
           </div>
         ))}
+        {children}
       </CardContent>
     </Card>
   );

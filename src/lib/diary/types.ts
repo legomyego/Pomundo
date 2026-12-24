@@ -18,13 +18,28 @@ export type DiaryEntry = Macros & {
   mealId: string;
   /** Label of a quick entry, or the food name at the time of writing. */
   note: string | null;
-  /** Set together with grams. Missing in quick entries. */
+  /** A food or a recipe, set together with grams. Missing in quick entries. */
   foodId?: string;
+  recipeId?: string;
   grams?: number;
   /** Which weight `grams` is. Missing when the food has no state. */
   state?: FoodState;
+  /** Written off the stock at home. */
+  fromPantry?: boolean;
+  /** The meal as it was written in the imported spreadsheet. */
+  sourceText?: string;
   createdAt: string; // ISO
 };
 
-/** An entry made from a food, before it gets a meal and a date. */
-export type FoodEntryInput = Macros & { note: string; foodId: string; grams: number; state?: FoodState };
+/** An entry made from a food or a recipe, before it gets a meal and a date. */
+export type FoodEntryInput = Macros & {
+  note: string;
+  foodId?: string;
+  recipeId?: string;
+  grams: number;
+  state?: FoodState;
+  /** Grams to take out of the stock at home. */
+  fromStock?: StockUse[];
+};
+
+export type StockUse = { itemId: string; grams: number };

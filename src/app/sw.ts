@@ -26,4 +26,32 @@ const serwist = new Serwist({
   ],
 });
 
+type PushMessage = { title: string; body: string; url: string };
+
+// Sent by supabase/functions/reminders.
+self.addEventListener("push", (event) => {
+  const { title, body, url } = event.data?.json() as PushMessage;
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icons/icon-192.png",
+      tag: "shopping", // A new reminder replaces the old one.
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data as { url: string }).url, self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: "window" });
+      if (!open) return void (await self.clients.openWindow(url));
+      await open.focus();
+      await open.navigate(url);
+    })(),
+  );
+});
+
 serwist.addEventListeners();

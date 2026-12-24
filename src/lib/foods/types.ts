@@ -16,6 +16,8 @@ export type Food = Macros & {
   sugar: number | null;
   salt: number | null;
   packageGrams: number | null;
+  /** Weight of one piece, such as an egg. */
+  pieceGrams?: number | null;
   /** off = as in Open Food Facts, usda = shared base food, user = typed or corrected by the user. */
   source: "off" | "usda" | "user";
   /** Code in the source database. */

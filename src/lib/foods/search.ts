@@ -1,16 +1,17 @@
 import type { DiaryEntry } from "@/lib/diary/types";
+import type { Recipe } from "@/lib/recipes/types";
 import type { CatalogFood, Food, FoodState } from "./types";
 
 const LIMIT = 30;
 const STATE_ORDER: Record<FoodState, number> = { raw: 0, dry: 1, cooked: 2 };
-const RUSSIAN_ENDING = /(ого|его|ами|ая|ое|ые|ие|ий|ый|ой|ую|ов|[аеиоуыэюяйь])$/;
+export const RUSSIAN_ENDING = /(ого|его|ами|ая|ое|ые|ие|ий|ый|ой|ую|ов|[аеиоуыэюяйь])$/;
 
 /** Words that mean a state in a query, such as "сухие" in "макароны сухие". */
 export type StateWords = Record<FoodState, string>;
 
 type Item = { food: Food; own: boolean; lastUsed: string; terms: string };
 
-function toWords(text: string): string[] {
+export function toWords(text: string): string[] {
   return text
     .toLowerCase()
     .replaceAll("ё", "е")
@@ -53,7 +54,7 @@ function collect(own: Food[], catalog: CatalogFood[], entries: DiaryEntry[]): It
       terms: food.barcode ? "" : (terms.get(food.sourceRef) ?? ""),
     })),
     ...catalog
-      .filter((f) => !corrected.has(f.sourceRef ?? ""))
+      .filter((f) => f.barcode || !corrected.has(f.sourceRef ?? ""))
       .map((food) => ({ food, own: false, lastUsed: lastUsed.get(food.id) ?? "", terms: food.terms ?? "" })),
   ];
 }
@@ -71,9 +72,7 @@ export function searchFoods(
   if (tokens.length === 0) {
     return items
       .filter((i) => i.lastUsed || i.own)
-      .sort(
-        (a, b) => b.lastUsed.localeCompare(a.lastUsed) || b.food.createdAt.localeCompare(a.food.createdAt),
-      )
+      .sort((a, b) => b.lastUsed.localeCompare(a.lastUsed) || b.food.createdAt.localeCompare(a.food.createdAt))
       .slice(0, LIMIT)
       .map((i) => i.food);
   }
@@ -100,6 +99,29 @@ export function searchFoods(
     )
     .slice(0, LIMIT)
     .map((r) => r.food);
+}
+
+/** Without a query: the latest eaten or created ones. */
+export function searchRecipes(query: string, recipes: Recipe[], entries: DiaryEntry[]): Recipe[] {
+  const tokens = toWords(query);
+  if (tokens.length === 0) {
+    const lastUsed = new Map<string, string>();
+    for (const e of entries) {
+      if (e.recipeId && e.createdAt > (lastUsed.get(e.recipeId) ?? "")) lastUsed.set(e.recipeId, e.createdAt);
+    }
+    const time = (r: Recipe) => lastUsed.get(r.id) ?? r.createdAt;
+    return [...recipes].sort((a, b) => time(b).localeCompare(time(a))).slice(0, 5);
+  }
+  return recipes
+    .flatMap((recipe) => {
+      const name = toWords(recipe.name);
+      const scores = tokens.map((token) => scoreToken(token, name, []));
+      if (scores.some((s) => s === null)) return [];
+      return [{ recipe, score: scores.reduce<number>((sum, s) => sum + (s ?? 0), 0) }];
+    })
+    .sort((a, b) => a.score - b.score || a.recipe.name.localeCompare(b.recipe.name))
+    .slice(0, LIMIT)
+    .map((r) => r.recipe);
 }
 
 /** The same food weighed raw, dry or cooked, this one included. */

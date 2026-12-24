@@ -6,14 +6,14 @@ import { Flashlight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { loadBarcodeReader, readProductBarcode } from "@/lib/foods/barcode-reader";
 
-type CameraError = "insecure" | "denied" | "missing" | "failed";
+export type CameraError = "insecure" | "denied" | "missing" | "failed";
 type Status = "starting" | "scanning" | "reader-failed" | CameraError;
 
 // Pause between frames, so that the phone doesn't heat up.
 const FRAME_PAUSE_MS = 80;
 const MAX_FRAME_WIDTH = 1280;
 
-function cameraError(e: unknown): CameraError {
+export function cameraError(e: unknown): CameraError {
   const name = e instanceof DOMException ? e.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") return "denied";
   if (name === "NotFoundError") return "missing";

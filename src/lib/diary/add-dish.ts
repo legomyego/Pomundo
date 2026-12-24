@@ -19,13 +19,13 @@ type Dish = {
   macros: Macros;
 };
 
-/** Adds a food or a dish to the diary and takes what is at home out of the stock. */
-export function addDish({ date, mealId, name, food, recipe, grams, macros }: Dish, foods: FoodIndex): void {
+/** Adds a food or a dish to the diary and takes what is at home out of the stock. Returns the id of the entry. */
+export function addDish({ date, mealId, name, food, recipe, grams, macros }: Dish, foods: FoodIndex): string {
   const { pantry } = getData();
   const plans = recipe
     ? planRecipeStock(recipe, recipeFacts(recipe, foods).grams, grams, pantry, foods)
     : [food && planStock(food, grams, pantry, foods)].filter((p) => p !== null);
-  diaryActions.addEntry({
+  return diaryActions.addEntry({
     ...macros,
     date,
     mealId,

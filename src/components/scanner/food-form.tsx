@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { LabelReader } from "@/components/scanner/label-reader";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { kcalMismatch } from "@/lib/ai/label";
+import type { LabelFacts } from "@/lib/ai/types";
 import { FOOD_STATES, type FoodDraft, type FoodInput, type FoodState } from "@/lib/foods/types";
 import { parseNumber } from "@/lib/numbers";
 
@@ -26,7 +29,7 @@ type Props = {
   onBack: () => void;
 };
 
-/** Product details per 100 g, typed from the package. */
+/** Product details per 100 g, typed from the package or read from a photo of the label. */
 export function FoodForm({ draft, onSave, onBack }: Props) {
   const t = useTranslations("scanner");
   const td = useTranslations("diary");
@@ -43,6 +46,20 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
   });
   const [state, setState] = useState<FoodState | null>(draft.state ?? null);
   const [invalid, setInvalid] = useState(false);
+  /** What the AI read from the label. Its sugar and salt have no fields of their own. */
+  const [label, setLabel] = useState<LabelFacts | null>(null);
+
+  function fillFromLabel(facts: LabelFacts) {
+    setLabel(facts);
+    setInvalid(false);
+    setName((typed) => typed || (facts.name ?? ""));
+    setValues((typed) => {
+      const next = { ...typed };
+      // What could not be read stays as it was.
+      for (const { key } of NUTRIENTS) if (facts[key] !== null) next[key] = show(facts[key]);
+      return next;
+    });
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,6 +74,8 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
     }
     onSave({
       ...draft,
+      sugar: label?.sugar ?? draft.sugar,
+      salt: label?.salt ?? draft.salt,
       name: name.trim(),
       brand: brand.trim() || null,
       packageGrams: pack || null,
@@ -72,6 +91,8 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+      <LabelReader onRead={fillFromLabel} />
+
       <div className="grid gap-2">
         <Label htmlFor="food-name">{t("name")}</Label>
         <Input id="food-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
@@ -141,6 +162,8 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
         ))}
       </fieldset>
 
+      {label && <LabelCheck label={label} values={values} hasName={name.trim() !== ""} />}
+
       {invalid && (
         <p className="text-destructive text-sm" role="alert">
           {t("formInvalid")}
@@ -154,5 +177,38 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
         <Button type="submit">{t("saveFood")}</Button>
       </DialogFooter>
     </form>
+  );
+}
+
+type LabelCheckProps = { label: LabelFacts; values: Record<Nutrient, string>; hasName: boolean };
+
+/** Asks to compare the numbers with the package and points at what looks wrong. */
+function LabelCheck({ label, values, hasName }: LabelCheckProps) {
+  const t = useTranslations("label");
+  const td = useTranslations("diary");
+  const [kcal, protein, fat, carbs] = NUTRIENTS.map(({ key }) => parseNumber(values[key]));
+  const empty = NUTRIENTS.filter(({ key }) => !values[key].trim());
+  // Unread numbers count as 0, so then only a sum that is too big already says something.
+  const sum = kcal === null ? null : kcalMismatch(kcal, protein ?? 0, fat ?? 0, carbs ?? 0);
+  const counted = sum !== null && (empty.length === 0 || sum > kcal!) ? sum : null;
+
+  // The numbers are below the edge of a phone screen, and they are what has to be looked at now.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // In braces: in new browsers scrollIntoView returns a promise, and React would take it for a cleanup.
+    void ref.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [label]);
+
+  return (
+    <div ref={ref} className="bg-muted scroll-mb-4 grid gap-1 rounded-md px-3 py-2 text-sm" role="status">
+      <p>{t("check")}</p>
+      {label.basis === "100ml" && <p>{t("per100ml")}</p>}
+      {label.basis === "portion" && <p className="font-medium">{t("perPortion")}</p>}
+      {empty.length > 0 && (
+        <p className="font-medium">{t("missing", { list: empty.map((n) => td(n.label).toLowerCase()).join(", ") })}</p>
+      )}
+      {counted !== null && <p className="font-medium">{t("mismatch", { kcal: counted })}</p>}
+      {!hasName && <p>{t("addName")}</p>}
+    </div>
   );
 }

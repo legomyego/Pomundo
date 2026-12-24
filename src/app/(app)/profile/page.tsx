@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
+import { AiCard } from "@/components/ai/ai-card";
 import { HouseholdCard } from "@/components/household/household-card";
 import { AccountCard } from "@/components/profile/account-card";
 import { GoalsCard } from "@/components/profile/goals-card";
@@ -22,6 +23,7 @@ export default async function ProfilePage() {
       {isSupabaseConfigured() ? <Account /> : <p className="text-muted-foreground">{t("auth.notConfigured")}</p>}
       <GoalsCard />
       <LanguageCard />
+      <AiCard />
       <RemindersCard />
       <HouseholdCard />
       <TrainerCard />

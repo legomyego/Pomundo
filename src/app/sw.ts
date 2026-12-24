@@ -22,6 +22,11 @@ const serwist = new Serwist({
       matcher: ({ url, sameOrigin }) => !sameOrigin && /^\/(rest|auth)\/v1\//.test(url.pathname),
       handler: new NetworkOnly(),
     },
+    {
+      // How many requests are left, and the way to OpenRouter and back.
+      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/ai/"),
+      handler: new NetworkOnly(),
+    },
     ...defaultCache,
   ],
 });

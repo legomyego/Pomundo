@@ -1,5 +1,8 @@
 // Reads a recipe out of the HTML of a page. Most recipe sites describe their recipes for search engines as
-// schema.org data, either JSON-LD or microdata, so nothing here depends on a particular site.
+// schema.org data, either JSON-LD or microdata, so nothing here depends on a particular site. For the others the list
+// of products is looked for in the text.
+
+import { findProductList, withoutComments } from "./page-list";
 
 export type PageRecipe = {
   name: string;
@@ -158,10 +161,21 @@ function fromMicrodata(html: string): PageRecipe | null {
   };
 }
 
+/** Without the steps: nothing in the text tells them from the rest of the page. */
+function fromText(html: string): PageRecipe | null {
+  const found = findProductList(html, clean);
+  if (!found) return null;
+  const page = withoutComments(html);
+  const title = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(page) ?? /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(page);
+  return { name: clean(title?.[1] ?? ""), ...found, steps: [] };
+}
+
+const orNull = (recipe: PageRecipe | null) => (recipe && recipe.ingredients.length > 0 ? recipe : null);
+
 /** null = the page has no recipe the app can read. */
 export function parseRecipePage(html: string): PageRecipe | null {
-  const found = fromJsonLd(html) ?? fromMicrodata(html);
-  if (!found || found.ingredients.length === 0) return null;
+  const found = orNull(fromJsonLd(html)) ?? fromMicrodata(html) ?? fromText(html);
+  if (!found) return null;
   let length = 0;
   return {
     name: found.name.slice(0, MAX_LINE),

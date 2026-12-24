@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Trash2 } from "lucide-react";
+import { MeasurementsCard } from "@/components/body/measurements-card";
 import { NeedsDatabase } from "@/components/layout/needs-database";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncStatus } from "@/components/sync/sync-status";
@@ -37,7 +38,7 @@ export function WeightView() {
     return (
       <section className="space-y-4">
         <SectionHeader title={t("title")} />
-        <NeedsDatabase extended={data.extended} />
+        <NeedsDatabase known={data.extended !== null} />
       </section>
     );
   }
@@ -89,6 +90,8 @@ export function WeightView() {
           </CardContent>
         </Card>
       )}
+
+      <MeasurementsCard data={data} today={today} />
 
       <SpendingCard data={data} today={today} />
 
@@ -168,7 +171,14 @@ function WeightForm({ today, last }: { today: string; last: number | null }) {
         </div>
         <div className="grid gap-2">
           <Label htmlFor="weight-date">{t("date")}</Label>
-          <Input id="weight-date" type="date" required max={today} value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input
+            id="weight-date"
+            type="date"
+            required
+            max={today}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
         </div>
       </div>
       <Button type="submit">{t("save")}</Button>

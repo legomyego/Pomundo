@@ -1,4 +1,5 @@
 import { RUSSIAN_ENDING, toWords } from "@/lib/foods/search";
+import { isDish } from "@/lib/foods/kinds";
 import type { CatalogFood, Food, FoodState } from "@/lib/foods/types";
 
 type Indexed = { food: Food; name: Set<string>; words: Set<string> };
@@ -16,8 +17,9 @@ const leanToFat = (text: string) =>
 export const stems = (text: string) => new Set(toWords(leanToFat(text)).map(stem));
 const includesAll = (all: Set<string>, some: Set<string>) => [...some].every((w) => all.has(w));
 
-/** The user's own foods come first. */
-export function indexFoods(own: Food[], catalog: CatalogFood[]): Indexed[] {
+/** The user's own foods come first. Dishes cooked at home are not products of the sheet. */
+export function indexFoods(foods: Food[], catalog: CatalogFood[]): Indexed[] {
+  const own = foods.filter((f) => !isDish(f));
   const corrected = new Set(own.flatMap((f) => (!f.barcode && f.sourceRef ? [f.sourceRef] : [])));
   const index = (food: Food, terms: string): Indexed => {
     const name = stems(food.name);

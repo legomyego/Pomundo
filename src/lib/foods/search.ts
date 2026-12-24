@@ -1,5 +1,6 @@
 import type { DiaryEntry } from "@/lib/diary/types";
 import type { Recipe } from "@/lib/recipes/types";
+import { isDish } from "./kinds";
 import type { CatalogFood, Food, FoodState } from "./types";
 
 const LIMIT = 30;
@@ -38,8 +39,12 @@ function scoreToken(token: string, name: string[], other: string[]): number | nu
   return null;
 }
 
-/** Own foods and the shared ones. A shared food that the user corrected is replaced by the user's copy. */
-function collect(own: Food[], catalog: CatalogFood[], entries: DiaryEntry[]): Item[] {
+/**
+ * Own foods and the shared ones. A shared food that the user corrected is replaced by the user's copy.
+ * Cooked dishes are left out: they are found by searchByName() while there is something left of them.
+ */
+function collect(foods: Food[], catalog: CatalogFood[], entries: DiaryEntry[]): Item[] {
+  const own = foods.filter((f) => !isDish(f));
   const lastUsed = new Map<string, string>();
   for (const e of entries) {
     if (e.foodId && e.createdAt > (lastUsed.get(e.foodId) ?? "")) lastUsed.set(e.foodId, e.createdAt);
@@ -54,7 +59,7 @@ function collect(own: Food[], catalog: CatalogFood[], entries: DiaryEntry[]): It
       terms: food.barcode ? "" : (terms.get(food.sourceRef) ?? ""),
     })),
     ...catalog
-      .filter((f) => f.barcode || !corrected.has(f.sourceRef ?? ""))
+      .filter((f) => !isDish(f) && (f.barcode || !corrected.has(f.sourceRef ?? "")))
       .map((food) => ({ food, own: false, lastUsed: lastUsed.get(food.id) ?? "", terms: food.terms ?? "" })),
   ];
 }
@@ -112,16 +117,22 @@ export function searchRecipes(query: string, recipes: Recipe[], entries: DiaryEn
     const time = (r: Recipe) => lastUsed.get(r.id) ?? r.createdAt;
     return [...recipes].sort((a, b) => time(b).localeCompare(time(a))).slice(0, 5);
   }
-  return recipes
-    .flatMap((recipe) => {
-      const name = toWords(recipe.name);
+  return searchByName(query, recipes);
+}
+
+/** Dishes by the words of their names, the best match first. Without a query: all of them. */
+export function searchByName<T extends { name: string }>(query: string, dishes: T[]): T[] {
+  const tokens = toWords(query);
+  return dishes
+    .flatMap((dish) => {
+      const name = toWords(dish.name);
       const scores = tokens.map((token) => scoreToken(token, name, []));
       if (scores.some((s) => s === null)) return [];
-      return [{ recipe, score: scores.reduce<number>((sum, s) => sum + (s ?? 0), 0) }];
+      return [{ dish, score: scores.reduce<number>((sum, s) => sum + (s ?? 0), 0) }];
     })
-    .sort((a, b) => a.score - b.score || a.recipe.name.localeCompare(b.recipe.name))
+    .sort((a, b) => a.score - b.score || a.dish.name.localeCompare(b.dish.name))
     .slice(0, LIMIT)
-    .map((r) => r.recipe);
+    .map((r) => r.dish);
 }
 
 /** The same food weighed raw, dry or cooked, this one included. */

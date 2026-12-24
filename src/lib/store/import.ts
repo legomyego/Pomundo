@@ -2,6 +2,7 @@ import type { MealSlot } from "@/lib/diary/types";
 import type { Meal } from "@/lib/nutrition";
 import { pantryItemId } from "@/lib/pantry/ids";
 import type { Profile } from "@/lib/profile/types";
+import { measurementId } from "@/lib/body/measurements";
 import { weightId } from "@/lib/weight/ids";
 import { enqueue, PROFILE_ID, rebase, type AppData, type Change, type PendingChange, type Snapshot } from "./data";
 
@@ -126,6 +127,12 @@ export function importLocalData(
     // What is already in the database wins.
     if (server.weights.some((s) => s.date === w.date)) continue;
     changes.push({ kind: "weight", op: "put", value: { ...w, id: weightId(ownerId, w.date) } });
+  }
+
+  for (const w of local.water) changes.push({ kind: "water", op: "put", value: w });
+  for (const m of local.measurements) {
+    if (server.measurements.some((s) => s.date === m.date)) continue;
+    changes.push({ kind: "measurement", op: "put", value: { ...m, id: measurementId(ownerId, m.date) } });
   }
 
   const mealId = (id: string) => aliases.get(id) ?? id;

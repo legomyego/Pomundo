@@ -157,7 +157,8 @@
     "createHint": "Enter the values per 100 g once, and the product will be found by name from then on.",
     "back": "Back to search",
     "recipes": "Recipes",
-    "perServing": "Serving: {total}"
+    "perServing": "Serving: {total}",
+    "cooked": "Cooked, in the pantry"
   },
   "pantry": {
     "title": "Pantry",
@@ -197,7 +198,10 @@
     "invalid": "Enter a number, zero or more.",
     "amount": "{delta} g",
     "reserved": "set aside for dishes: {grams} g",
-    "somebody": "somebody else"
+    "somebody": "somebody else",
+    "noPrice": "no price",
+    "fixPrice": "Correct the price",
+    "wholePrice": "Price of the whole purchase, €"
   },
   "shopping": {
     "title": "Shopping list",
@@ -432,8 +436,8 @@
     "pieces": "{n, number} pcs, {grams, number} g"
   },
   "reminders": {
-    "title": "Shopping reminders",
-    "hint": "A notification on this device when products run low or there is something on the shopping list. Best-before dates are announced two days ahead and on the last day, whatever weekday is chosen.",
+    "title": "Reminders",
+    "hint": "A notification on this device when products run low or there is something on the shopping list. Best-before dates are announced two days ahead and on the last day, whatever weekday is chosen. In the evening I can remind you to write down your food.",
     "turnOn": "Turn on for this device",
     "turnOff": "Turn off for this device",
     "day": "Day",
@@ -451,7 +455,11 @@
       "denied": "The browser did not allow notifications. Allow them in the site settings.",
       "not_deployed": "The reminder sender does not answer. Check that the function reminders is deployed in Supabase.",
       "failed": "It did not work. Check the connection and try again."
-    }
+    },
+    "diary": "If nothing was written down all day",
+    "diaryNever": "Do not remind",
+    "diaryAt": "Remind at {hour}",
+    "diaryNotReady": "The evening reminder to write down food starts working after the file 20261224120000_water_measurements_diary_reminder.sql."
   },
   "extras": {
     "title": "Fibre, salt, sugar",
@@ -564,10 +572,11 @@
     "week": "Weekly results",
     "plan": "Weekly plan",
     "checking": "Checking the database. If this does not go away, check the connection.",
-    "needsDatabase": "This section starts working once the file 20261223210000_weight_templates_expiry_plan.sql has been run in the Supabase SQL Editor.",
+    "needsDatabase": "This section starts working once the file {file} has been run in the Supabase SQL Editor.",
     "prevWeek": "Previous week",
     "nextWeek": "Next week",
-    "thisWeek": "This week"
+    "thisWeek": "This week",
+    "spending": "Spending"
   },
   "weight": {
     "title": "Weight",
@@ -685,5 +694,117 @@
     "unmarkItem": "Remove the mark: {name}",
     "delete": "Remove from the plan: {name}",
     "dayTitle": "Your plan"
+  },
+  "cooking": {
+    "open": "Batch cooking",
+    "title": "Cooked for several days",
+    "hint": "The products leave the pantry, and the servings take their place.",
+    "recipe": "Dish",
+    "servings": "Number of servings",
+    "weight": "Cooked weight, g",
+    "weightHint": "It is best to weigh the whole dish without the pot: the serving and the values per 100 g depend on it.",
+    "cost": "A serving costs about {price}",
+    "costWithout": "(without a price: {foods})",
+    "tooLight": "Nothing has more than 900 kcal per 100 g. Check the weight and the number of servings.",
+    "bestBefore": "Eat before (optional)",
+    "bestBeforeHint": "Cooked food keeps in the fridge for 3–4 days. For the freezer, set your own date or clear it.",
+    "products": "Taken from the pantry",
+    "unknownFood": "Unknown product",
+    "grams": "{grams, number} g",
+    "missing": "{grams, number} g not at home",
+    "none": "not at home",
+    "save": "To the pantry",
+    "ready": "Ready to eat",
+    "bought": "Products",
+    "inStock": "In the pantry",
+    "left": "{n, plural, one {{n, number} serving} other {{n, number} servings}}, {grams, number} g",
+    "eatIn": "Eat a serving today",
+    "eat": "Eat {grams, number} g",
+    "eaten": "Added to the diary: {meal}.",
+    "undo": "Undo cooking and return the products",
+    "cooked": "Cooked",
+    "into": "Went into “{dish}”"
+  },
+  "expenses": {
+    "title": "Food spending",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "empty": "No purchases with a price this month. A price can be entered when you put a product in the pantry or mark it as bought.",
+    "before": "{month}: {price}",
+    "top": "Where it went",
+    "unknownFood": "Product not loaded",
+    "unpriced": "{count, plural, one {# purchase without a price is not counted} other {# purchases without a price are not counted}}. The price can be added in the history of the product in the pantry.",
+    "servings": "Cost of a serving",
+    "noRecipes": "Add a recipe, and the cost of a serving will appear here.",
+    "noServings": "None of the products in your recipes has a price yet.",
+    "from": "from {price}",
+    "without": "Without a price: {foods}",
+    "protein": "Cheapest protein",
+    "proteinHint": "What 100 g of protein cost when they come from this product. Only products that get at least 20% of their calories from protein, by the latest price.",
+    "noProtein": "No protein-rich products with a price.",
+    "proteinFood": "{price} per kg, {protein} g of protein per 100 g",
+    "showAll": "Show all ({count, number})"
+  },
+  "recipeLink": {
+    "open": "Recipe from a link",
+    "title": "Recipe from a link",
+    "cancel": "Cancel",
+    "url": "Address of the recipe page",
+    "load": "Load",
+    "loading": "Loading…",
+    "paste": "Or paste the list of products, one per line",
+    "pastePlaceholder": "Chicken fillet 500 g\nRice 1 cup\nCarrots 2 pcs",
+    "read": "Read the list",
+    "errors": {
+      "invalid": "This does not look like the address of a page.",
+      "refused": "The site does not let programs in. Copy the list of products and paste it below.",
+      "no_recipe": "There is no list of products on the page that I can read. Copy it and paste it below.",
+      "signed_out": "Sign in on the Profile page first.",
+      "unavailable": "The page did not open. Check the address and the connection, or paste the list below.",
+      "nothing": "No products were found in the text."
+    },
+    "reviewHint": "Check the products and the grams. The name, the servings and the cooked weight can be corrected in the next step.",
+    "seasoning": "Hardly any calories, can be left out",
+    "choose": "Choose a product",
+    "unsure": "similar, please check",
+    "grams": "{name}, grams",
+    "g": "g",
+    "approximate": "roughly",
+    "left": "{count, plural, one {# product will be left out of the recipe: choose the product and the grams, or untick it.} other {# products will be left out of the recipe: choose the product and the grams, or untick them.}}",
+    "back": "Back",
+    "next": "Next"
+  },
+  "water": {
+    "title": "Water",
+    "amount": "{drunk} / {goal} ml",
+    "add": "+{ml} ml",
+    "undo": "Undo the last one",
+    "editGoal": "Change the water goal",
+    "goal": "Goal, ml a day",
+    "save": "Save",
+    "goalHint": "Only drinks count. An empty field brings back the usual goal.",
+    "goalInvalid": "Enter {min} to {max} ml."
+  },
+  "body": {
+    "title": "Measurements",
+    "hint": "Fill in what you measured. Best in the morning before eating, every week or two, always in the same place.",
+    "parts": {
+      "waist": "Waist",
+      "chest": "Chest",
+      "hips": "Hips",
+      "thigh": "Thigh",
+      "arm": "Upper arm"
+    },
+    "partCm": "{part}, cm",
+    "cm": "{cm} cm",
+    "change": "{change} cm since {date}",
+    "weight": "Weight over the same time as the waist: {change} kg.",
+    "date": "Date",
+    "save": "Save measurements",
+    "saved": "Saved.",
+    "invalid": "Enter at least one measurement from {min} to {max} cm and a date that is not in the future.",
+    "history": "Records",
+    "delete": "Delete measurements: {date}",
+    "showAll": "Show all: {count}"
   }
 }

@@ -11,9 +11,14 @@ export type ReminderSettings = {
   /** 1 = Monday, null = every day. */
   weekday: number | null;
   hour: number;
+  /** When to remind that nothing is in the diary today, null = never. Missing = the database cannot do it yet. */
+  diaryHour?: number | null;
 };
 
 export const DEFAULT_SETTINGS: ReminderSettings = { enabled: false, weekday: null, hour: 10 };
+
+/** The same as in the database. */
+const DIARY_HOUR = 20;
 
 export type ReminderState =
   /** needs_install = an iPhone shows notifications only for an app on the Home Screen. */
@@ -49,19 +54,37 @@ export async function loadReminders(): Promise<ReminderState> {
   const { data: auth } = await db.auth.getSession();
   if (!auth.session) return { kind: "signed_out" };
 
-  const { data, error } = await db.from(TABLE).select("enabled, weekday, hour").maybeSingle<ReminderSettings>();
+  let withDiary = true;
+  let { data, error } = await db
+    .from(TABLE)
+    .select("enabled, weekday, hour, diaryHour:diary_hour")
+    .maybeSingle<ReminderSettings>();
+  if (error?.code === "42703") {
+    // The column comes with the water_measurements_diary_reminder migration.
+    withDiary = false;
+    ({ data, error } = await db.from(TABLE).select("enabled, weekday, hour").maybeSingle<ReminderSettings>());
+  }
   // The table comes with the reminders migration.
   if (error) return { kind: error.code === "PGRST205" || error.code === "42P01" ? "not_ready" : "failed" };
   const subscribed = Notification.permission === "granted" && (await currentSubscription()) !== null;
-  return { kind: "ready", settings: data ?? DEFAULT_SETTINGS, subscribed };
+  return {
+    kind: "ready",
+    settings: data ?? { ...DEFAULT_SETTINGS, ...(withDiary && { diaryHour: DIARY_HOUR }) },
+    subscribed,
+  };
 }
 
-export async function saveSettings(settings: ReminderSettings): Promise<void> {
+export async function saveSettings({ diaryHour, ...settings }: ReminderSettings): Promise<void> {
   const db = createClient();
   const { data: auth } = await db.auth.getSession();
   if (!auth.session) throw new RemindersError("failed");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const { error } = await db.from(TABLE).upsert({ user_id: auth.session.user.id, ...settings, timezone });
+  const { error } = await db.from(TABLE).upsert({
+    user_id: auth.session.user.id,
+    ...settings,
+    timezone,
+    ...(diaryHour !== undefined && { diary_hour: diaryHour }),
+  });
   if (error) throw new RemindersError("failed");
 }
 

@@ -7,7 +7,8 @@ import type { AmountContext } from "@/components/scanner/amount-step";
 import { FoodForm } from "@/components/scanner/food-form";
 import { ScanFlow } from "@/components/scanner/scan-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useOtherFoods } from "@/lib/foods/all-foods";
+import { useFoodIndex, useOtherFoods } from "@/lib/foods/all-foods";
+import { isDish } from "@/lib/foods/kinds";
 import { saveFood } from "@/lib/foods/local-store";
 import { findStateVariants } from "@/lib/foods/search";
 import { emptyDraft, type Food, type FoodDraft } from "@/lib/foods/types";
@@ -30,6 +31,8 @@ type FlowProps = {
   /** Set where a recipe can be chosen as well as a food. */
   recipeAmount?: (context: RecipeAmountContext) => React.ReactNode;
   onQuickEntry?: () => void;
+  /** Offer the dishes cooked for several days too. */
+  withCooked?: boolean;
 };
 
 export type FoodDialogStart = "search" | "scan";
@@ -73,15 +76,22 @@ function FoodDialogContent({ start, title, ...flow }: FlowProps & { start: FoodD
   );
 }
 
-function SearchFlow({ amount, recipeAmount, onScan, onQuickEntry }: FlowProps & { onScan: () => void }) {
+function SearchFlow({ amount, recipeAmount, onScan, onQuickEntry, withCooked }: FlowProps & { onScan: () => void }) {
   const t = useTranslations("search");
   const ts = useTranslations("scanner");
   const data = useAppData();
+  const foods = useFoodIndex(data);
   const catalog = useOtherFoods(data);
   const [step, setStep] = useState<Step>({ name: "search" });
   const [query, setQuery] = useState("");
 
   if (!data) return null;
+  const cooked = withCooked
+    ? data.pantry.flatMap((item) => {
+        const food = foods.get(item.foodId);
+        return food && isDish(food) && item.gramsLeft > 0 ? [{ item, food }] : [];
+      })
+    : [];
   const backToSearch = { backLabel: t("back"), onBack: () => setStep({ name: "search" }) };
 
   switch (step.name) {
@@ -94,6 +104,7 @@ function SearchFlow({ amount, recipeAmount, onScan, onQuickEntry }: FlowProps & 
             onQueryChange={setQuery}
             data={data}
             catalog={catalog}
+            cooked={cooked}
             onPick={(food) => setStep({ name: "amount", food })}
             onPickRecipe={recipeAmount && ((recipe) => setStep({ name: "recipe", recipe }))}
             onCreate={() =>

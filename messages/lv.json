@@ -157,7 +157,8 @@
     "createHint": "Vienreiz ievadiet datus uz 100 g, un turpmāk produktu varēs atrast pēc nosaukuma.",
     "back": "Uz meklēšanu",
     "recipes": "Receptes",
-    "perServing": "Porcija: {total}"
+    "perServing": "Porcija: {total}",
+    "cooked": "Gatavs, ir krājumos"
   },
   "pantry": {
     "title": "Krājumi",
@@ -197,7 +198,10 @@
     "invalid": "Ievadiet skaitli, nulli vai lielāku.",
     "amount": "{delta} g",
     "reserved": "atlikts ēdieniem: {grams} g",
-    "somebody": "kāds cits"
+    "somebody": "kāds cits",
+    "noPrice": "bez cenas",
+    "fixPrice": "Labot cenu",
+    "wholePrice": "Visa pirkuma cena, €"
   },
   "shopping": {
     "title": "Pirkumu saraksts",
@@ -432,8 +436,8 @@
     "pieces": "{n, number} gab., {grams, number} g"
   },
   "reminders": {
-    "title": "Pirkumu atgādinājumi",
-    "hint": "Paziņojums šajā ierīcē, kad produkti beidzas vai pirkumu sarakstā kaut kas ir. Par derīguma termiņu atgādināšu divas dienas iepriekš un pēdējā dienā neatkarīgi no izvēlētās nedēļas dienas.",
+    "title": "Atgādinājumi",
+    "hint": "Paziņojums šajā ierīcē, kad produkti beidzas vai pirkumu sarakstā kaut kas ir. Par derīguma termiņu atgādināšu divas dienas iepriekš un pēdējā dienā neatkarīgi no izvēlētās nedēļas dienas. Vakarā varu atgādināt pierakstīt ēdienu.",
     "turnOn": "Ieslēgt šajā ierīcē",
     "turnOff": "Izslēgt šajā ierīcē",
     "day": "Diena",
@@ -451,7 +455,11 @@
       "denied": "Pārlūks neatļāva paziņojumus. Atļaujiet tos vietnes iestatījumos.",
       "not_deployed": "Atgādinājumu sūtītājs neatbild. Pārbaudiet, vai funkcija reminders ir izvietota Supabase.",
       "failed": "Neizdevās. Pārbaudiet internetu un mēģiniet vēlreiz."
-    }
+    },
+    "diary": "Ja dienā nekas nav pierakstīts",
+    "diaryNever": "Neatgādināt",
+    "diaryAt": "Atgādināt plkst. {hour}",
+    "diaryNotReady": "Vakara atgādinājums pierakstīt ēdienu sāks darboties pēc faila 20261224120000_water_measurements_diary_reminder.sql."
   },
   "extras": {
     "title": "Šķiedrvielas, sāls, cukurs",
@@ -564,10 +572,11 @@
     "week": "Nedēļas rezultāti",
     "plan": "Nedēļas plāns",
     "checking": "Pārbaudu datubāzi. Ja šis uzraksts nepazūd, pārbaudiet internetu.",
-    "needsDatabase": "Sadaļa sāks darboties, kad Supabase SQL Editor būs izpildīts fails 20261223210000_weight_templates_expiry_plan.sql.",
+    "needsDatabase": "Sadaļa sāks darboties, kad Supabase SQL Editor būs izpildīts fails {file}.",
     "prevWeek": "Iepriekšējā nedēļa",
     "nextWeek": "Nākamā nedēļa",
-    "thisWeek": "Šī nedēļa"
+    "thisWeek": "Šī nedēļa",
+    "spending": "Izdevumi"
   },
   "weight": {
     "title": "Svars",
@@ -685,5 +694,117 @@
     "unmarkItem": "Noņemt atzīmi: {name}",
     "delete": "Izņemt no plāna: {name}",
     "dayTitle": "Pēc jūsu plāna"
+  },
+  "cooking": {
+    "open": "Gatavots vairākām dienām",
+    "title": "Pagatavots vairākām dienām",
+    "hint": "Produkti tiks norakstīti no krājumiem, un to vietā nonāks gatavās porcijas.",
+    "recipe": "Ēdiens",
+    "servings": "Porciju skaits",
+    "weight": "Gatavā svars, g",
+    "weightHint": "Vislabāk nosvērt visu ēdienu bez trauka: no svara ir atkarīga porcija un uzturvērtība uz 100 g.",
+    "cost": "Porcija maksā aptuveni {price}",
+    "costWithout": "(bez cenas: {foods})",
+    "tooLight": "Vairāk par 900 kcal uz 100 g nemēdz būt. Pārbaudiet svaru un porciju skaitu.",
+    "bestBefore": "Apēst līdz (nav obligāti)",
+    "bestBeforeHint": "Gatavs ēdiens ledusskapī glabājas 3–4 dienas. Saldētavai norādiet savu datumu vai izdzēsiet to.",
+    "products": "Tiks norakstīts no krājumiem",
+    "unknownFood": "Nezināms produkts",
+    "grams": "{grams, number} g",
+    "missing": "mājās trūkst {grams, number} g",
+    "none": "mājās nav",
+    "save": "Uz krājumiem",
+    "ready": "Gatavs ēdiens",
+    "bought": "Produkti",
+    "inStock": "Krājumos",
+    "left": "{n, plural, zero {{n, number} porcijas} one {{n, number} porcija} other {{n, number} porcijas}}, {grams, number} g",
+    "eatIn": "Apēst porciju šodien",
+    "eat": "Apēst {grams, number} g",
+    "eaten": "Ierakstīts dienasgrāmatā: {meal}.",
+    "undo": "Atcelt gatavošanu un atgriezt produktus",
+    "cooked": "Pagatavots",
+    "into": "Izlietots ēdienam “{dish}”"
+  },
+  "expenses": {
+    "title": "Izdevumi pārtikai",
+    "prevMonth": "Iepriekšējais mēnesis",
+    "nextMonth": "Nākamais mēnesis",
+    "empty": "Šajā mēnesī nav pirkumu ar cenu. Cenu var ierakstīt, kad pievienojat produktu krājumiem vai atzīmējat nopirkto.",
+    "before": "{month}: {price}",
+    "top": "Kam iztērēts",
+    "unknownFood": "Produkts nav ielādēts",
+    "unpriced": "{count, plural, zero {# pirkumi bez cenas nav ieskaitīti} one {# pirkums bez cenas nav ieskaitīts} other {# pirkumi bez cenas nav ieskaitīti}}. Cenu var pierakstīt produkta vēsturē krājumos.",
+    "servings": "Porcijas cena",
+    "noRecipes": "Pievienojiet recepti, un šeit parādīsies porcijas cena.",
+    "noServings": "Pagaidām nevienam recepšu produktam nav cenas.",
+    "from": "no {price}",
+    "without": "Bez cenas: {foods}",
+    "protein": "Lētākās olbaltumvielas",
+    "proteinHint": "Cik maksā 100 g olbaltumvielu, ja tās uzņem ar šo produktu. Tikai produkti, kuros olbaltumvielas dod vismaz 20% kaloriju, pēc pēdējā pirkuma cenas.",
+    "noProtein": "Nav olbaltumvielām bagātu produktu ar cenu.",
+    "proteinFood": "{price} par kg, {protein} g olbaltumvielu uz 100 g",
+    "showAll": "Rādīt visus ({count, number})"
+  },
+  "recipeLink": {
+    "open": "Recepte no saites",
+    "title": "Recepte no saites",
+    "cancel": "Atcelt",
+    "url": "Receptes lapas adrese",
+    "load": "Ielādēt",
+    "loading": "Ielādēju…",
+    "paste": "Vai ielīmējiet produktu sarakstu, katru jaunā rindā",
+    "pastePlaceholder": "Vistas fileja 500 g\nRīsi 1 glāze\nBurkāni 2 gab.",
+    "read": "Nolasīt sarakstu",
+    "errors": {
+      "invalid": "Tas neizskatās pēc lapas adreses.",
+      "refused": "Vietne nelaiž iekšā programmas. Nokopējiet produktu sarakstu un ielīmējiet to zemāk.",
+      "no_recipe": "Lapā nav atrasts produktu saraksts, ko es protu nolasīt. Nokopējiet to un ielīmējiet zemāk.",
+      "signed_out": "Vispirms pieslēdzieties profilā.",
+      "unavailable": "Lapa neatvērās. Pārbaudiet adresi un internetu vai ielīmējiet sarakstu zemāk.",
+      "nothing": "Tekstā nav atrasti produkti."
+    },
+    "reviewHint": "Pārbaudiet produktus un gramus. Nosaukumu, porcijas un gatavā ēdiena svaru varēsiet izlabot nākamajā solī.",
+    "seasoning": "Gandrīz bez kalorijām, var nepievienot",
+    "choose": "Izvēlēties produktu",
+    "unsure": "līdzīgs, pārbaudiet",
+    "grams": "{name}, grami",
+    "g": "g",
+    "approximate": "aptuveni",
+    "left": "{count, plural, zero {# produkti netiks iekļauti receptē: izvēlieties produktu un gramus vai noņemiet ķeksīti.} one {# produkts netiks iekļauts receptē: izvēlieties produktu un gramus vai noņemiet ķeksīti.} other {# produkti netiks iekļauti receptē: izvēlieties produktu un gramus vai noņemiet ķeksīti.}}",
+    "back": "Atpakaļ",
+    "next": "Tālāk"
+  },
+  "water": {
+    "title": "Ūdens",
+    "amount": "{drunk} / {goal} ml",
+    "add": "+{ml} ml",
+    "undo": "Atcelt pēdējo",
+    "editGoal": "Mainīt ūdens mērķi",
+    "goal": "Mērķis, ml dienā",
+    "save": "Saglabāt",
+    "goalHint": "Tiek skaitīti tikai dzērieni. Tukšs lauks atjaunos parasto mērķi.",
+    "goalInvalid": "Norādiet no {min} līdz {max} ml."
+  },
+  "body": {
+    "title": "Ķermeņa mērījumi",
+    "hint": "Aizpildiet to, ko izmērījāt. Vislabāk no rīta pirms ēšanas, reizi nedēļā vai divās, vienā un tajā pašā vietā.",
+    "parts": {
+      "waist": "Viduklis",
+      "chest": "Krūtis",
+      "hips": "Gurni",
+      "thigh": "Augšstilbs",
+      "arm": "Augšdelms"
+    },
+    "partCm": "{part}, cm",
+    "cm": "{cm} cm",
+    "change": "{change} cm kopš {date}",
+    "weight": "Svars tajā pašā laikā, kad mērīts viduklis: {change} kg.",
+    "date": "Datums",
+    "save": "Saglabāt mērījumus",
+    "saved": "Saglabāts.",
+    "invalid": "Norādiet vismaz vienu mērījumu no {min} līdz {max} cm un datumu, kas nav vēlāks par šodienu.",
+    "history": "Ieraksti",
+    "delete": "Dzēst mērījumus: {date}",
+    "showAll": "Rādīt visus: {count}"
   }
 }

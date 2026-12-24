@@ -16,7 +16,7 @@ import { parseNumber } from "@/lib/numbers";
 import { macrosForGrams } from "@/lib/nutrition";
 import { recipeActions } from "@/lib/recipes/actions";
 import { recipeFacts } from "@/lib/recipes/calc";
-import type { Recipe } from "@/lib/recipes/types";
+import type { Recipe, RecipeInput } from "@/lib/recipes/types";
 
 const MAX_SERVINGS = 100;
 const MAX_GRAMS = 100_000;
@@ -24,18 +24,25 @@ const show = (v: number | null) => (v === null ? "" : String(v).replace(".", ","
 
 type Line = { key: number; foodId: string; grams: string };
 
-type Props = { recipe: Recipe | null; foods: FoodIndex; onClose: () => void };
+type Props = {
+  recipe: Recipe | null;
+  /** What a new recipe starts with. */
+  draft?: RecipeInput | null;
+  foods: FoodIndex;
+  onClose: () => void;
+};
 
-export function RecipeEditor({ recipe, foods, onClose }: Props) {
+export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
+  const initial = recipe ?? draft;
   const t = useTranslations("recipes");
   const tf = useTranslations("food");
   const line = useMacroLine();
-  const [name, setName] = useState(recipe?.name ?? "");
-  const [servings, setServings] = useState(show(recipe?.servings ?? 1));
-  const [totalGrams, setTotalGrams] = useState(show(recipe?.totalGrams ?? null));
-  const [notes, setNotes] = useState(recipe?.notes ?? "");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [servings, setServings] = useState(show(initial?.servings ?? 1));
+  const [totalGrams, setTotalGrams] = useState(show(initial?.totalGrams ?? null));
+  const [notes, setNotes] = useState(initial?.notes ?? "");
   const [lines, setLines] = useState<Line[]>(
-    () => recipe?.items.map((i, key) => ({ key, foodId: i.foodId, grams: show(i.grams) })) ?? [],
+    () => initial?.items.map((i, key) => ({ key, foodId: i.foodId, grams: show(i.grams) })) ?? [],
   );
   const [picking, setPicking] = useState<FoodDialogStart | null>(null);
   const [deleting, setDeleting] = useState(false);

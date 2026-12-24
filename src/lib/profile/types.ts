@@ -20,6 +20,8 @@ export type Profile = {
   goal: WeightGoal | null;
   /** Daily targets. */
   targets: Macros | null;
+  /** Drinks a day, null = the usual amount. */
+  waterGoalMl: number | null;
   /** Whose stock and shopping list are shown. null until the first sign-in. */
   householdId: string | null;
 };
@@ -33,6 +35,7 @@ export const EMPTY_PROFILE: Profile = {
   activity: null,
   goal: null,
   targets: null,
+  waterGoalMl: null,
   householdId: null,
 };
 

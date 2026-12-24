@@ -1,5 +1,6 @@
 import { newId } from "@/lib/ids";
 import { MEALS } from "@/lib/nutrition";
+import type { Measurement, WaterEntry } from "@/lib/body/types";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import type { Food } from "@/lib/foods/types";
 import type { Person, Reservation } from "@/lib/household/types";
@@ -38,13 +39,25 @@ export type Snapshot = {
   templates: MealTemplate[];
   /** What the user plans to eat, from two weeks ago on. */
   planned: PlannedMeal[];
+  /** The same for the tables of the next two and the water goal. */
+  tracked: boolean | null;
+  /** Of the last weeks. */
+  water: WaterEntry[];
+  measurements: Measurement[];
 };
 
 /** Kinds that need the weight_templates_expiry_plan migration. Until it is run they wait in the browser. */
 export const EXTENDED_KINDS: readonly ChangeKind[] = ["weight", "template", "planned"];
 
+/** Kinds that need the water_measurements_diary_reminder migration. */
+export const TRACKED_KINDS: readonly ChangeKind[] = ["water", "measurement"];
+
 /** Whether the new sections can be used: everything works in the browser alone, but not with an older database. */
-export const canExtend = (data: Pick<AppData, "ownerId" | "extended">) => data.ownerId === null || data.extended === true;
+export const canExtend = (data: Pick<AppData, "ownerId" | "extended">) =>
+  data.ownerId === null || data.extended === true;
+
+/** The same for water and measurements. */
+export const canTrack = (data: Pick<AppData, "ownerId" | "tracked">) => data.ownerId === null || data.tracked === true;
 
 /** There is one profile, so its changes share one id. */
 export const PROFILE_ID = "profile";
@@ -63,9 +76,21 @@ export type Change =
   | { kind: "weight"; op: "put"; value: WeightEntry }
   | { kind: "template"; op: "put"; value: MealTemplate }
   | { kind: "planned"; op: "put"; value: PlannedMeal }
+  | { kind: "water"; op: "put"; value: WaterEntry }
+  | { kind: "measurement"; op: "put"; value: Measurement }
   | { kind: DeletedKind; op: "delete"; id: string };
 
-type DeletedKind = "meal" | "recipe" | "entry" | "shopping" | "reservation" | "weight" | "template" | "planned";
+type DeletedKind =
+  | "meal"
+  | "recipe"
+  | "entry"
+  | "shopping"
+  | "reservation"
+  | "weight"
+  | "template"
+  | "planned"
+  | "water"
+  | "measurement";
 
 export type ChangeKind = Change["kind"];
 
@@ -100,6 +125,9 @@ export function emptyData(): AppData {
     weights: [],
     templates: [],
     planned: [],
+    tracked: null,
+    water: [],
+    measurements: [],
     outbox: [],
   };
 }
@@ -151,6 +179,10 @@ export function applyChange<T extends Snapshot>(data: T, change: Change): T {
         return { ...data, templates: without(data.templates, change.id) };
       case "planned":
         return { ...data, planned: without(data.planned, change.id) };
+      case "water":
+        return { ...data, water: without(data.water, change.id) };
+      case "measurement":
+        return { ...data, measurements: without(data.measurements, change.id) };
     }
   }
   switch (change.kind) {
@@ -172,6 +204,10 @@ export function applyChange<T extends Snapshot>(data: T, change: Change): T {
       return { ...data, templates: put(data.templates, change.value) };
     case "planned":
       return { ...data, planned: put(data.planned, change.value) };
+    case "water":
+      return { ...data, water: put(data.water, change.value) };
+    case "measurement":
+      return { ...data, measurements: put(data.measurements, change.value) };
     case "planItem": {
       const { id, eaten } = change.value;
       return { ...data, plan: data.plan.map((i) => (i.id === id ? { ...i, eaten } : i)) };

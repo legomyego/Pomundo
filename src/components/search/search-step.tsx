@@ -3,12 +3,14 @@
 import { useMemo } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Calculator, Plus, ScanBarcode } from "lucide-react";
+import { ServingsLeft } from "@/components/pantry/servings-left";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { DiaryEntry } from "@/lib/diary/types";
 import { useFoodIndex } from "@/lib/foods/all-foods";
-import { searchFoods, searchRecipes } from "@/lib/foods/search";
+import { searchByName, searchFoods, searchRecipes } from "@/lib/foods/search";
 import type { CatalogFood, Food } from "@/lib/foods/types";
+import type { PantryItem } from "@/lib/pantry/types";
 import type { Macros } from "@/lib/nutrition";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { Recipe } from "@/lib/recipes/types";
@@ -18,6 +20,8 @@ type Props = {
   onQueryChange: (query: string) => void;
   data: { foods: Food[]; usedFoods: Food[]; entries: DiaryEntry[]; recipes: Recipe[] };
   catalog: CatalogFood[];
+  /** Dishes cooked for several days that are still in stock. */
+  cooked?: { item: PantryItem; food: Food }[];
   onPick: (food: Food) => void;
   onPickRecipe?: (recipe: Recipe) => void;
   onCreate: () => void;
@@ -30,6 +34,7 @@ export function SearchStep({
   onQueryChange,
   data,
   catalog,
+  cooked = [],
   onPick,
   onPickRecipe,
   onCreate,
@@ -54,6 +59,10 @@ export function SearchStep({
   );
   const index = useFoodIndex(data);
   const recipes = onPickRecipe ? searchRecipes(query, data.recipes, entries) : [];
+  const dishes = searchByName(
+    query,
+    cooked.map((c) => ({ ...c, name: c.food.name })),
+  );
   const total = (m: Macros) =>
     td("mealTotal", { kcal: n(m.kcal), protein: n(m.protein), fat: n(m.fat), carbs: n(m.carbs) });
   const searching = query.trim() !== "";
@@ -91,6 +100,28 @@ export function SearchStep({
       </div>
 
       {catalog.length === 0 && <p className="text-muted-foreground text-sm">{t("noCatalog")}</p>}
+
+      {dishes.length > 0 && (
+        <section>
+          <p className="text-muted-foreground text-sm">{t("cooked")}</p>
+          <ul className="max-h-[25dvh] divide-y overflow-y-auto" aria-label={t("cooked")}>
+            {dishes.map(({ item, food }) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="hover:bg-accent focus-visible:bg-accent w-full rounded-sm px-1 py-2 text-left text-sm outline-none"
+                  onClick={() => onPick(food)}
+                >
+                  <span className="block break-words">{food.name}</span>
+                  <span className="text-muted-foreground block text-xs tabular-nums">
+                    <ServingsLeft item={item} food={food} /> · {total(food)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {recipes.length > 0 && (
         <section>
@@ -141,7 +172,7 @@ export function SearchStep({
             ))}
           </ul>
         </>
-      ) : recipes.length > 0 ? null : (
+      ) : recipes.length > 0 || dishes.length > 0 ? null : (
         <p className="text-muted-foreground py-2 text-sm" role="status">
           {searching ? t("nothing") : t("start")}
         </p>

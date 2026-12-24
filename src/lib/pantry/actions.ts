@@ -11,7 +11,7 @@ import type { PantryItem, PantryMove } from "./types";
 
 type MoveInput = Pick<PantryMove, "itemId" | "deltaGrams" | "reason"> & Partial<PantryMove>;
 
-function move(input: MoveInput): Change {
+export function move(input: MoveInput): Change {
   const value: PantryMove = {
     diaryEntryId: null,
     priceCents: null,
@@ -75,6 +75,17 @@ export const pantryActions = {
     change(
       { kind: "pantryItem", op: "put", value: item },
       move({ itemId: item.id, deltaGrams: grams, reason: "purchase", priceCents }),
+    );
+  },
+
+  /** null = the price is not known. The purchase itself stays, see purchases.ts. */
+  fixPrice(purchase: PantryMove, priceCents: number | null): void {
+    if (priceCents === purchase.priceCents) return;
+    const { itemId, deltaGrams, createdAt } = purchase;
+    change(
+      // The new one first: the stock never goes below zero, so the other order could lose some of it.
+      move({ itemId, deltaGrams, reason: "purchase", priceCents, createdAt }),
+      move({ itemId, deltaGrams: -deltaGrams, reason: "adjustment", priceCents: purchase.priceCents, createdAt }),
     );
   },
 

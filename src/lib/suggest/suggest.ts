@@ -1,3 +1,4 @@
+import { isDish } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
 import { round2 } from "@/lib/numbers";
 import { macrosForGrams, sumMacros, type Macros } from "@/lib/nutrition";
@@ -69,6 +70,7 @@ function classify(food: Food): { role: Role; min: number; max: number } | null {
 }
 
 function fromFood({ food, gramsLeft, urgent }: SuggestInput["foods"][number]): Candidate | null {
+  if (isDish(food)) return fromCooked(food, gramsLeft, urgent);
   const kind = classify(food);
   if (!kind) return null;
   const piece = food.pieceGrams && food.pieceGrams <= kind.max ? food.pieceGrams : null;
@@ -87,6 +89,26 @@ function fromFood({ food, gramsLeft, urgent }: SuggestInput["foods"][number]): C
     max,
     step,
     uses: [food.id],
+    urgent,
+    food,
+    recipe: null,
+  };
+}
+
+/** A dish that is already cooked. What is left of it may be less than half a serving. */
+function fromCooked(food: Food, gramsLeft: number, urgent: boolean): Candidate | null {
+  const { id, name, kcal, protein, fat, carbs, pieceGrams } = food;
+  if (kcal <= 0) return null;
+  const serving = pieceGrams ?? 300;
+  return {
+    id,
+    name,
+    role: "dish",
+    per100: { kcal, protein, fat, carbs },
+    min: Math.min(serving * 0.5, gramsLeft),
+    max: Math.min(serving * 2.5, gramsLeft),
+    step: 10,
+    uses: [id],
     urgent,
     food,
     recipe: null,
@@ -184,9 +206,11 @@ function* plates(candidates: Candidate[]): Generator<Candidate[]> {
 export function suggestMeals({ target, foods, recipes }: SuggestInput): Suggestion[] {
   // Urgent food first, so that it is not among those left out when there are many.
   const byUrgency = (a: Candidate, b: Candidate) => Number(b.urgent) - Number(a.urgent);
+  const fromStock = foods.map(fromFood).filter((c) => c !== null).sort(byUrgency);
   const all = [
+    ...fromStock.filter((c) => c.role === "dish"),
     ...recipes.map(fromRecipe).filter((c) => c !== null).sort(byUrgency),
-    ...foods.map(fromFood).filter((c) => c !== null).sort(byUrgency),
+    ...fromStock.filter((c) => c.role !== "dish"),
   ];
   const perRole = new Map<Role, number>();
   // Dishes come first: plates() relies on it.
@@ -256,4 +280,4 @@ export function suggestMeals({ target, foods, recipes }: SuggestInput): Suggesti
 const INGREDIENT =
   /^(мука|крахмал|дрожж|сахар|соль|уксус|разрыхлител|желатин|какао|специ|перец ч[её]рный|соус|горчица|кетчуп|водка|пиво|вино)/i;
 
-export const isIngredient = (food: Food) => INGREDIENT.test(food.name);
+export const isIngredient = (food: Food) => !isDish(food) && INGREDIENT.test(food.name);

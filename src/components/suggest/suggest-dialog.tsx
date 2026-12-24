@@ -12,11 +12,12 @@ import { NativeSelect } from "@/components/ui/select";
 import { addDish } from "@/lib/diary/add-dish";
 import type { MealSlot } from "@/lib/diary/types";
 import { useFoodIndex, type FoodIndex } from "@/lib/foods/all-foods";
+import { isDish } from "@/lib/foods/kinds";
 import type { Macros } from "@/lib/nutrition";
 import { toDateKey } from "@/lib/dates";
 import { daysToExpiry, SOON_DAYS } from "@/lib/pantry/expiry";
 import { freeStock } from "@/lib/pantry/reserve";
-import { planRecipeStock } from "@/lib/pantry/stock";
+import { cookedItem, planIngredients } from "@/lib/pantry/stock";
 import type { PantryItem } from "@/lib/pantry/types";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { Recipe } from "@/lib/recipes/types";
@@ -60,7 +61,7 @@ export function SuggestDialog({ open, onClose, ...props }: Props) {
 
 /** Grams of the dish the stock is enough for. 0 = an ingredient is missing. */
 function dishGrams(recipe: Recipe, grams: number, pantry: PantryItem[], foods: FoodIndex): number {
-  const plans = planRecipeStock(recipe, grams, grams, pantry, foods);
+  const plans = planIngredients(recipe, grams, grams, pantry, foods);
   if (plans.length < new Set(recipe.items.map((i) => i.foodId)).size) return 0;
   // Two ingredients may come from one stock item, such as dry and cooked rice.
   const needed = new Map<PantryItem, number>();
@@ -84,7 +85,8 @@ function useStockForSuggestions(data: AppData | null, foods: FoodIndex, choices:
     });
     const recipes = (data?.recipes ?? []).flatMap((recipe) => {
       const { per100, servingGrams, grams, missing } = recipeFacts(recipe, foods);
-      const gramsMax = missing > 0 ? 0 : dishGrams(recipe, grams, pantry, foods);
+      // A cooked dish is among the foods.
+      const gramsMax = missing > 0 || cookedItem(recipe.id, pantry, foods) ? 0 : dishGrams(recipe, grams, pantry, foods);
       const ids = recipe.items.map((i) => i.foodId);
       return gramsMax > 0 && !ids.some(isExpired)
         ? [{ recipe, per100, servingGrams, gramsMax, urgent: ids.some(isUrgent) }]
@@ -216,7 +218,7 @@ function Suggestions({ onClose, date, left, mealName }: Omit<Props, "open">) {
                     {food?.state && <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>}
                   </span>
                   <span className="shrink-0 tabular-nums">
-                    {food?.pieceGrams && grams % food.pieceGrams === 0
+                    {food?.pieceGrams && !isDish(food) && grams % food.pieceGrams === 0
                       ? t("pieces", { n: grams / food.pieceGrams, grams })
                       : t("grams", { grams })}
                   </span>

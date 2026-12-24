@@ -44,7 +44,7 @@ export function PlannerView() {
     return (
       <section className="space-y-4">
         <SectionHeader title={t("title")} />
-        <NeedsDatabase extended={data.extended} />
+        <NeedsDatabase known={data.extended !== null} />
       </section>
     );
   }

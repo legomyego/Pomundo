@@ -1,8 +1,10 @@
 import type { StockUse } from "@/lib/diary/types";
 import type { FoodIndex } from "@/lib/foods/all-foods";
+import { dishRef } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
 import { round2 } from "@/lib/numbers";
 import type { Recipe } from "@/lib/recipes/types";
+import { latestPrices } from "./purchases";
 import type { PantryItem, PantryMove } from "./types";
 
 const LOW_SHARE = 0.2; // of the package
@@ -26,10 +28,7 @@ export function isRemoved(item: PantryItem): boolean {
 
 /** Cents per gram in the latest purchase with a price. */
 export function pricePerGram(itemId: string, moves: PantryMove[]): number | null {
-  const latest = moves
-    .filter((m) => m.itemId === itemId && m.reason === "purchase" && m.priceCents !== null && m.deltaGrams > 0)
-    .reduce<PantryMove | null>((a, b) => (a && a.createdAt > b.createdAt ? a : b), null);
-  return latest ? latest.priceCents! / latest.deltaGrams : null;
+  return latestPrices(moves.filter((m) => m.itemId === itemId)).get(itemId) ?? null;
 }
 
 /** For how many days the rest will last at the pace of the last four weeks. null = too early to say. */
@@ -81,8 +80,26 @@ export function recipeNeeds(recipe: Recipe, dishGrams: number, grams: number): {
   return [...needed].map(([foodId, whole]) => ({ foodId, grams: round2((whole * grams) / dishGrams) }));
 }
 
-/** The part of the ingredients that went into `grams` of the dish. What is not in stock is left out. */
+/** The dish itself, cooked earlier and not eaten up yet. */
+export function cookedItem(recipeId: string, pantry: PantryItem[], foods: FoodIndex): PantryItem | null {
+  const ref = dishRef(recipeId);
+  return pantry.find((i) => i.gramsLeft > 0 && foods.get(i.foodId)?.sourceRef === ref) ?? null;
+}
+
+/** What to take when `grams` of the dish are eaten: the dish if it is there, otherwise its ingredients. */
 export function planRecipeStock(
+  recipe: Recipe,
+  dishGrams: number,
+  grams: number,
+  pantry: PantryItem[],
+  foods: FoodIndex,
+): StockPlan[] {
+  const item = cookedItem(recipe.id, pantry, foods);
+  return item ? [{ item, grams, converted: null }] : planIngredients(recipe, dishGrams, grams, pantry, foods);
+}
+
+/** The part of the ingredients that went into `grams` of the dish. What is not in stock is left out. */
+export function planIngredients(
   recipe: Recipe,
   dishGrams: number,
   grams: number,

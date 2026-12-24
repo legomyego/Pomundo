@@ -1,7 +1,8 @@
 import type { FoodIndex } from "@/lib/foods/all-foods";
+import { isDish, isWater } from "@/lib/foods/kinds";
 import { round2 } from "@/lib/numbers";
 import { freeStock } from "@/lib/pantry/reserve";
-import { planStock, recipeNeeds } from "@/lib/pantry/stock";
+import { cookedItem, planStock, recipeNeeds } from "@/lib/pantry/stock";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { AppData } from "@/lib/store/data";
 import type { PlannedMeal } from "./types";
@@ -13,9 +14,8 @@ export const NO_NEEDS: PlanNeeds = new Map();
 
 type Data = Pick<AppData, "planned" | "pantry" | "reservations" | "recipes">;
 
-const isWater = (name: string) => /^вода(?![а-яё])/i.test(name);
-
-function products({ foodId, recipeId, grams, buy }: PlannedMeal, recipes: AppData["recipes"], foods: FoodIndex) {
+/** `grams` is what has to be cooked: less than planned when a part of the dish is ready. */
+function products({ foodId, recipeId, buy }: PlannedMeal, grams: number, recipes: AppData["recipes"], foods: FoodIndex) {
   if (foodId) return [{ foodId, grams }];
   const recipe = recipes.find((r) => r.id === recipeId);
   const whole = recipe ? recipeFacts(recipe, foods).grams : 0;
@@ -34,18 +34,22 @@ export function plannedNeeds(data: Data, foods: FoodIndex, today: string): PlanN
   let pantry = freeStock({ ...data, reservations: data.reservations.filter((r) => !dishes.has(r.recipeId)) });
 
   const needs = new Map<string, PlanNeed>();
+  const take = (id: string, grams: number) => {
+    pantry = pantry.map((i) => (i.id === id ? { ...i, gramsLeft: round2(i.gramsLeft - grams) } : i));
+  };
   for (const item of planned) {
-    for (const need of products(item, data.recipes, foods)) {
+    const cooked = item.recipeId ? cookedItem(item.recipeId, pantry, foods) : null;
+    const ready = cooked ? Math.min(cooked.gramsLeft, item.grams) : 0;
+    if (cooked) take(cooked.id, ready);
+    if (item.grams - ready < 1) continue;
+    for (const need of products(item, item.grams - ready, data.recipes, foods)) {
       const food = foods.get(need.foodId);
-      if (food && isWater(food.name)) continue;
+      if (food && (isWater(food) || isDish(food))) continue;
       const plan = food ? planStock(food, need.grams, pantry, foods) : null;
       // The stock may be of the dry product when the recipe has the cooked one.
       const grams = plan?.grams ?? need.grams;
       const taken = plan ? Math.min(grams, plan.item.gramsLeft) : 0;
-      if (plan) {
-        const { id } = plan.item;
-        pantry = pantry.map((i) => (i.id === id ? { ...i, gramsLeft: round2(i.gramsLeft - taken) } : i));
-      }
+      if (plan) take(plan.item.id, taken);
       const missing = grams - taken;
       if (missing < 1) continue;
       const foodId = plan?.item.foodId ?? need.foodId;

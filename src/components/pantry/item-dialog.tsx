@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { BestBefore } from "@/components/pantry/best-before";
+import { EatServing, UndoCooking } from "@/components/pantry/dish-actions";
+import { MoveHistory } from "@/components/pantry/move-history";
 import { PurchaseForm } from "@/components/pantry/purchase-form";
+import { ServingsLeft } from "@/components/pantry/servings-left";
 import { usePrice } from "@/components/pantry/use-price";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -12,16 +15,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
+import { useFoodIndex } from "@/lib/foods/all-foods";
+import { dishRef, isDish } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
-import { shortName } from "@/lib/household/types";
 import { parseNumber } from "@/lib/numbers";
 import { pantryActions } from "@/lib/pantry/actions";
+import { priceList, servingCost } from "@/lib/pantry/cost";
 import { daysLeft, lowThreshold, pricePerGram } from "@/lib/pantry/stock";
 import type { PantryItem } from "@/lib/pantry/types";
 import { canExtend } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
-
-const HISTORY = 15;
 
 type Props = { item: PantryItem | null; food: Food | null; onClose: () => void };
 
@@ -47,9 +50,10 @@ export function ItemDialog({ item, food, onClose }: Props) {
 
 function ItemDetails({ item, food, onClose }: { item: PantryItem; food: Food | null; onClose: () => void }) {
   const t = useTranslations("pantry");
-  const format = useFormatter();
+  const tc = useTranslations("cooking");
   const price = usePrice();
   const data = useAppData();
+  const foods = useFoodIndex(data);
   const [buying, setBuying] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [now] = useState(() => Date.now());
@@ -72,27 +76,40 @@ function ItemDetails({ item, food, onClose }: { item: PantryItem; food: Food | n
 
   const days = daysLeft(item, data.moves, now);
   const perGram = pricePerGram(item.id, data.moves);
-  const people = data.people ?? [];
-  const history = data.moves
-    .filter((m) => m.itemId === item.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, HISTORY);
+  const dish = food !== null && isDish(food);
+  const recipe = dish ? data.recipes.find((r) => dishRef(r.id) === food.sourceRef) : undefined;
+  const cost = recipe ? servingCost(recipe, priceList(data, foods), foods) : null;
 
   return (
     <>
       <DialogDescription asChild>
         <div className="space-y-1">
-          <p className="text-foreground text-xl font-semibold tabular-nums">{t("left", { grams: item.gramsLeft })}</p>
+          <p className="text-foreground text-xl font-semibold tabular-nums">
+            {dish ? <ServingsLeft item={item} food={food} /> : t("left", { grams: item.gramsLeft })}
+          </p>
           {days !== null && <p>{t("daysLeft", { days })}</p>}
           {perGram !== null && <p>{t("price", { price: price(perGram * 1000) })}</p>}
+          {cost && (
+            <p>
+              {tc("cost", { price: price(cost.cents) })}
+              {cost.unpriced.length > 0 && ` ${tc("costWithout", { foods: cost.unpriced.join(", ") })}`}
+            </p>
+          )}
         </div>
       </DialogDescription>
 
-      {food && (
-        <Button onClick={() => setBuying(true)}>
-          <Plus />
-          {t("buy")}
-        </Button>
+      {dish ? (
+        <>
+          <EatServing item={item} food={food} data={data} foods={foods} />
+          <UndoCooking item={item} data={data} onDone={onClose} />
+        </>
+      ) : (
+        food && (
+          <Button onClick={() => setBuying(true)}>
+            <Plus />
+            {t("buy")}
+          </Button>
+        )
       )}
 
       <div className="grid grid-cols-2 items-end gap-3">
@@ -102,32 +119,9 @@ function ItemDetails({ item, food, onClose }: { item: PantryItem; food: Food | n
 
       {canExtend(data) && item.gramsLeft > 0 && <BestBefore item={item} />}
 
-      <Threshold item={item} />
+      {!dish && <Threshold item={item} />}
 
-      {history.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-sm font-medium">{t("history")}</summary>
-          <ul className="mt-2 divide-y text-sm">
-            {history.map((m) => (
-              <li key={m.id} className="flex justify-between gap-3 py-1.5">
-                <span>
-                  {t(`reasons.${m.reason}`)}
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {format.dateTime(new Date(m.createdAt), { day: "numeric", month: "short" })}
-                    {people.length > 1 &&
-                      ` · ${shortName(people.find((p) => p.id === m.userId)?.name ?? null) ?? t("somebody")}`}
-                    {m.priceCents !== null && ` · ${price(m.priceCents)}`}
-                  </span>
-                </span>
-                <span className="tabular-nums">
-                  {t("amount", { delta: format.number(m.deltaGrams, { signDisplay: "always" }) })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <MoveHistory item={item} food={food} data={data} foods={foods} />
 
       <Button
         variant="ghost"

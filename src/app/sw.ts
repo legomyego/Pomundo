@@ -26,16 +26,16 @@ const serwist = new Serwist({
   ],
 });
 
-type PushMessage = { title: string; body: string; url: string };
+type PushMessage = { title: string; body: string; url: string; tag?: string };
 
 // Sent by supabase/functions/reminders.
 self.addEventListener("push", (event) => {
-  const { title, body, url } = event.data?.json() as PushMessage;
+  const { title, body, url, tag = "shopping" } = event.data?.json() as PushMessage;
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: "/icons/icon-192.png",
-      tag: "shopping", // A new reminder replaces the old one.
+      tag, // A new reminder replaces the old one of the same kind.
       data: { url },
     }),
   );

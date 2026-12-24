@@ -18,14 +18,23 @@ const CONTACT = "https://github.com"; // The push services want an address of th
 
 type Reminder = { user_id: string; locale: string; low_foods: string[]; other_count: number };
 type Expiry = { user_id: string; locale: string; foods: string[] };
+type EmptyDiary = { user_id: string; locale: string };
 type Subscription = { endpoint: string; p256dh: string; auth: string };
 
-type Texts = { low: string; expiry: string; more: (n: number) => string; list: (n: number) => string; test: string };
+type Texts = {
+  low: string;
+  expiry: string;
+  more: (n: number) => string;
+  list: (n: number) => string;
+  diary: string;
+  test: string;
+};
 const TEXTS: Record<string, Texts> = {
   ru: {
     low: "Заканчивается",
     expiry: "Скоро выйдет срок",
     more: (n) => `и ещё ${n}`,
+    diary: "Сегодня в дневнике пусто. Запишите, что съели, пока помните.",
     list: (n) => `В списке покупок: ${n}`,
     test: "Напоминания работают. Так они и будут выглядеть.",
   },
@@ -33,6 +42,7 @@ const TEXTS: Record<string, Texts> = {
     low: "Drīz beigsies",
     expiry: "Drīz beigsies derīguma termiņš",
     more: (n) => `un vēl ${n}`,
+    diary: "Šodien dienasgrāmata ir tukša. Pierakstiet, ko ēdāt, kamēr atceraties.",
     list: (n) => `Pirkumu sarakstā: ${n}`,
     test: "Atgādinājumi darbojas. Tā tie izskatīsies.",
   },
@@ -40,6 +50,7 @@ const TEXTS: Record<string, Texts> = {
     low: "Running low",
     expiry: "Best before is near",
     more: (n) => `and ${n} more`,
+    diary: "The diary is empty today. Write down what you ate while you remember.",
     list: (n) => `On the shopping list: ${n}`,
     test: "Reminders work. This is what they look like.",
   },
@@ -72,8 +83,11 @@ async function loadConfig() {
 }
 type Config = Awaited<ReturnType<typeof loadConfig>>;
 
+type Message = { body: string; url: string; tag: string; hours: number };
+
 /** Returns how many devices got it. */
-async function push(config: Config, userId: string, body: string, url = "/shopping"): Promise<number> {
+async function push(config: Config, userId: string, message: Message): Promise<number> {
+  const { hours, ...content } = message;
   const { data, error } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
   if (error) throw error;
   let sent = 0;
@@ -82,10 +96,10 @@ async function push(config: Config, userId: string, body: string, url = "/shoppi
     try {
       await webpush.sendNotification(
         { endpoint, keys: { p256dh, auth } },
-        JSON.stringify({ title: "Pomona", body, url }),
+        JSON.stringify({ title: "Pomona", ...content }),
         {
           vapidDetails: { subject: CONTACT, publicKey: config.publicKey, privateKey: config.privateKey },
-          TTL: 6 * 3600,
+          TTL: hours * 3600,
         },
       );
       sent++;
@@ -109,20 +123,17 @@ function expiryText({ locale, foods }: Expiry): string {
   return `${t.expiry}: ${names(t, foods)}.`;
 }
 
-/** Empty until the weight_templates_expiry_plan migration is run. */
-async function takeExpiry(): Promise<Expiry[]> {
-  const { data, error } = await db.rpc("take_due_expiry");
+/** Empty until the migration with this function is run. */
+async function take<T>(name: "take_due_expiry" | "take_due_diary"): Promise<T[]> {
+  const { data, error } = await db.rpc(name);
   if (error?.code === "PGRST202") return [];
   if (error) throw error;
-  return data as Expiry[];
+  return data as T[];
 }
 
 function reminderText({ locale, low_foods, other_count }: Reminder): string {
   const t = TEXTS[locale] ?? TEXTS.ru;
-  return [
-    low_foods.length > 0 && `${t.low}: ${names(t, low_foods)}.`,
-    other_count > 0 && `${t.list(other_count)}.`,
-  ]
+  return [low_foods.length > 0 && `${t.low}: ${names(t, low_foods)}.`, other_count > 0 && `${t.list(other_count)}.`]
     .filter(Boolean)
     .join(" ");
 }
@@ -142,7 +153,8 @@ Deno.serve(async (request) => {
       const { data } = await db.auth.getUser(token);
       if (!data.user) return reply({ error: "unauthorized" }, 401);
       const { data: profile } = await db.from("profiles").select("locale").eq("user_id", data.user.id).maybeSingle();
-      return reply({ sent: await push(config, data.user.id, (TEXTS[profile?.locale] ?? TEXTS.ru).test) });
+      const body = (TEXTS[profile?.locale] ?? TEXTS.ru).test;
+      return reply({ sent: await push(config, data.user.id, { body, url: "/shopping", tag: "shopping", hours: 6 }) });
     }
 
     if (action === "send") {
@@ -152,13 +164,21 @@ Deno.serve(async (request) => {
       // One notification for a person, even when there are both reasons.
       const messages = new Map<string, { text: string; url: string }>();
       for (const r of data as Reminder[]) messages.set(r.user_id, { text: reminderText(r), url: "/shopping" });
-      for (const e of await takeExpiry()) {
+      for (const e of await take<Expiry>("take_due_expiry")) {
         const other = messages.get(e.user_id);
         messages.set(e.user_id, { text: [expiryText(e), other?.text].filter(Boolean).join(" "), url: "/pantry" });
       }
       let sent = 0;
-      for (const [userId, { text, url }] of messages) sent += await push(config, userId, text, url);
-      return reply({ users: messages.size, sent });
+      for (const [userId, { text, url }] of messages) {
+        sent += await push(config, userId, { body: text, url, tag: "shopping", hours: 6 });
+      }
+      // A separate one: it has its own hour and is of no use the next morning.
+      const empty = await take<EmptyDiary>("take_due_diary");
+      for (const { user_id, locale } of empty) {
+        const body = (TEXTS[locale] ?? TEXTS.ru).diary;
+        sent += await push(config, user_id, { body, url: "/", tag: "diary", hours: 3 });
+      }
+      return reply({ users: messages.size + empty.length, sent });
     }
 
     return reply({ error: "unknown action" }, 400);

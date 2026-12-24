@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isDish } from "@/lib/foods/kinds";
 import type { Food, FoodInput } from "@/lib/foods/types";
 import { parseNumber, round2 } from "@/lib/numbers";
 import { macrosForGrams, type Macros } from "@/lib/nutrition";
 
 const MAX_GRAMS = 10_000;
+const show = (grams: number) => String(round2(grams)).replace(".", ",");
 
 export type QuickAmount = { label: string; grams: number };
 
@@ -59,9 +61,12 @@ export function AmountStep({
 }: Props) {
   const t = useTranslations("scanner");
   const td = useTranslations("diary");
+  const tr = useTranslations("recipes");
   const tf = useTranslations("food");
   const format = useFormatter();
-  const [value, setValue] = useState("");
+  const dish = isDish(food);
+  // A cooked dish is eaten by servings.
+  const [value, setValue] = useState(dish && food.pieceGrams ? show(food.pieceGrams) : "");
   const [invalid, setInvalid] = useState(false);
 
   const grams = parseNumber(value);
@@ -74,7 +79,9 @@ export function AmountStep({
   const { pieceGrams, packageGrams } = food;
   const picks: QuickAmount[] = [
     ...quick,
-    ...(pieceGrams ? [1, 2].map((n) => ({ label: t("pieces", { n, grams: pieceGrams * n }), grams: pieceGrams * n })) : []),
+    ...(pieceGrams ? [1, 2].map((n) => ({ label: dish
+              ? tr("servingsQuick", { n, grams: Math.round(pieceGrams * n) })
+              : t("pieces", { n, grams: pieceGrams * n }), grams: pieceGrams * n })) : []),
     ...(packageGrams
       ? [
           { label: t("wholePackage", { grams: packageGrams }), grams: packageGrams },
@@ -84,7 +91,7 @@ export function AmountStep({
   ];
 
   const pick = (g: number) => {
-    setValue(String(round2(g)).replace(".", ","));
+    setValue(show(g));
     setInvalid(false);
   };
 
@@ -114,7 +121,7 @@ export function AmountStep({
             </a>
           )}
           {food.source === "usda" && <span className="text-muted-foreground text-xs">{t("sourceUsda")}</span>}
-          {onEdit && (
+          {onEdit && !dish && (
             <Button type="button" variant="link" size="sm" className="px-0" onClick={onEdit}>
               {t("edit")}
             </Button>

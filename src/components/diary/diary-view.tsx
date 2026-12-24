@@ -23,6 +23,7 @@ import { DeleteMealDialog } from "@/components/diary/delete-meal-dialog";
 import { MealCard } from "@/components/diary/meal-card";
 import { useMealName } from "@/components/diary/meal-name";
 import { FoodAmount, RecipeAmount } from "@/components/diary/entry-amount";
+import { WaterCard } from "@/components/diary/water-card";
 import { SectionLinks } from "@/components/layout/section-links";
 import { DayPlanCard } from "@/components/planner/day-plan-card";
 import { FoodDialog, type FoodDialogStart } from "@/components/search/search-dialog";
@@ -117,6 +118,8 @@ export function DiaryView() {
       <DaySummary eaten={eaten} target={target}>
         <DayExtras data={state} entries={dayEntries} targetKcal={target.kcal} />
       </DaySummary>
+
+      <WaterCard data={state} date={date} />
 
       <SectionLinks />
 
@@ -238,6 +241,7 @@ export function DiaryView() {
         start={picking?.start ?? null}
         onClose={() => setPicking(null)}
         title={picking ? ts("title", { meal: mealName(picking.meal) }) : ""}
+        withCooked
         amount={(context) => <FoodAmount {...context} onSave={saveEntry} />}
         recipeAmount={(context) => <RecipeAmount {...context} onSave={saveEntry} />}
         onQuickEntry={() => {

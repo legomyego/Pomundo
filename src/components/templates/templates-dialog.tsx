@@ -47,7 +47,7 @@ export function TemplatesDialog({ data, place, onAdd, onClose }: Props) {
           (canExtend(data) ? (
             <Templates data={data} place={place} onAdd={onAdd} />
           ) : (
-            <NeedsDatabase extended={data.extended} />
+            <NeedsDatabase known={data.extended !== null} />
           ))}
       </DialogContent>
     </Dialog>
@@ -61,9 +61,7 @@ function Templates({ data, place, onAdd }: { data: AppData; place: TemplatePlace
   const [name, setName] = useState("");
   /** The template that is asked about before it is deleted. */
   const [deleting, setDeleting] = useState<string | null>(null);
-  const templates = data.templates
-    .filter((x) => x.kind === place.kind)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const templates = data.templates.filter((x) => x.kind === place.kind).sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="grid min-w-0 gap-4">

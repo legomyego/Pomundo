@@ -9,7 +9,7 @@ import { useFoodIndex, type FoodIndex } from "@/lib/foods/all-foods";
 import type { Food } from "@/lib/foods/types";
 import { macrosForGrams } from "@/lib/nutrition";
 import { reservedGrams } from "@/lib/pantry/reserve";
-import { planRecipeStock, planStock, toStockUse, type StockPlan } from "@/lib/pantry/stock";
+import { cookedItem, planRecipeStock, planStock, toStockUse, type StockPlan } from "@/lib/pantry/stock";
 import { recipeFacts } from "@/lib/recipes/calc";
 import { useAppData } from "@/lib/store/store";
 
@@ -97,6 +97,7 @@ export function RecipeAmount({ recipe, onSave, ...context }: RecipeAmountContext
       }))}
       extra={(grams) => {
         const plans = plan(grams ?? 0);
+        const ready = cookedItem(recipe.id, data?.pantry ?? [], foods) !== null;
         return (
           <>
             {facts.missing > 0 && (
@@ -105,9 +106,9 @@ export function RecipeAmount({ recipe, onSave, ...context }: RecipeAmountContext
               </p>
             )}
             {plans.length > 0 && (
-              <StockChoice label={ts("recipe")} checked={fromStock} onChange={setFromStock}>
+              <StockChoice label={ts(ready ? "use" : "recipe")} checked={fromStock} onChange={setFromStock}>
                 {grams !== null && plans.map((p) => <PlanLine key={p.item.id} plan={p} foods={foods} />)}
-                {plans.length < new Set(recipe.items.map((i) => i.foodId)).size && (
+                {!ready && plans.length < new Set(recipe.items.map((i) => i.foodId)).size && (
                   <span className="block">{ts("notAll")}</span>
                 )}
               </StockChoice>

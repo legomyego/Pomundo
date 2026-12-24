@@ -19,6 +19,8 @@ import {
 
 type Notice = "saved" | "test_sent" | "test_nobody" | RemindersError["reason"];
 
+const DIARY_HOURS = [17, 18, 19, 20, 21, 22, 23];
+
 /** Push reminders about what to buy. */
 export function RemindersCard() {
   const t = useTranslations("reminders");
@@ -134,6 +136,26 @@ function Controls({ initial }: { initial: Extract<ReminderState, { kind: "ready"
               </NativeSelect>
             </div>
           </div>
+          {settings.diaryHour !== undefined ? (
+            <div className="grid gap-2">
+              <Label htmlFor="reminder-diary">{t("diary")}</Label>
+              <NativeSelect
+                id="reminder-diary"
+                disabled={busy}
+                value={settings.diaryHour ?? ""}
+                onChange={(e) => update({ diaryHour: e.target.value ? Number(e.target.value) : null })}
+              >
+                <option value="">{t("diaryNever")}</option>
+                {DIARY_HOURS.map((hour) => (
+                  <option key={hour} value={hour}>
+                    {t("diaryAt", { hour: `${hour}:00` })}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-xs break-words">{t("diaryNotReady")}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"

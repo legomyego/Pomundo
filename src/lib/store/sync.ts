@@ -64,9 +64,9 @@ async function syncOnce(): Promise<SyncStatus> {
     }
   }
 
-  const { profile, extended } = getData();
+  const { profile, extended, tracked } = getData();
   const rejected = await sendChanges(
-    { db, userId, householdId: profile.householdId, extended: extended === true },
+    { db, userId, householdId: profile.householdId, extended: extended === true, tracked: tracked === true },
     getData().outbox,
     (saved) => {
       const ids = new Set(saved.map((c) => c.changeId));
@@ -81,7 +81,8 @@ async function syncOnce(): Promise<SyncStatus> {
     setData(rebase(server, userId, getData().outbox));
     lastRead = Date.now();
     // The new tables have just appeared: send what has been waiting for them.
-    if (server.extended && !extended && getData().outbox.length > 0) again = true;
+    const appeared = (server.extended && !extended) || (server.tracked && !tracked);
+    if (appeared && getData().outbox.length > 0) again = true;
   }
   return rejected > 0 && getData().outbox.length > 0 ? "error" : "synced";
 }

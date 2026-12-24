@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Measurement, WaterEntry } from "@/lib/body/types";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import type { CatalogFood, Food } from "@/lib/foods/types";
 import { stableId } from "@/lib/ids";
@@ -12,7 +13,7 @@ import { addDays, toDateKey } from "@/lib/dates";
 import type { MealTemplate } from "@/lib/templates/types";
 import type { WeightEntry } from "@/lib/weight/types";
 import type { PlanItem } from "@/lib/trainer/types";
-import { changedId, EXTENDED_KINDS, type ChangeKind, type PendingChange, type Snapshot } from "./data";
+import { changedId, EXTENDED_KINDS, TRACKED_KINDS, type ChangeKind, type PendingChange, type Snapshot } from "./data";
 import { databaseMealName } from "./import";
 
 // Reading and writing the tables from supabase/migrations.
@@ -31,6 +32,8 @@ const TABLES = {
   weight: "weight_entries",
   template: "meal_templates",
   planned: "planned_meals",
+  water: "water_entries",
+  measurement: "body_measurements",
 } as const satisfies Record<ChangeKind, string>;
 
 /** Rows are saved in this order, because later kinds refer to earlier ones. Deletions go last. */
@@ -48,11 +51,14 @@ const ORDER: ChangeKind[] = [
   "weight",
   "template",
   "planned",
+  "water",
+  "measurement",
 ];
 
 const PAGE = 1000; // Supabase returns at most 1000 rows per request by default.
 const BATCH = 200;
-const MAX_MOVES = 1000; // The latest ones: enough for prices, history and undoing an entry.
+const MAX_MOVES = 1000; // The latest ones: enough for history and undoing an entry.
+const PRICE_DAYS_BACK = 400; // Purchases with a price are read for longer, to sum up the spending of a year.
 
 export class RemoteError extends Error {
   constructor(
@@ -149,7 +155,7 @@ function recipeItemsToRows(r: Recipe) {
 }
 
 /** Only what the change has: the rest of the profile may be newer in the database. */
-function profileToRow({ targets, ...p }: ProfilePatch) {
+function profileToRow({ targets, ...p }: ProfilePatch, tracked: boolean) {
   const row = {
     display_name: p.displayName,
     locale: p.locale,
@@ -159,6 +165,7 @@ function profileToRow({ targets, ...p }: ProfilePatch) {
     weight_kg: p.weightKg,
     activity: p.activity,
     goal: p.goal,
+    ...(tracked && { water_goal_ml: p.waterGoalMl }),
     ...(targets !== undefined && {
       kcal_target: targets && Math.round(targets.kcal),
       protein_target_g: targets && targets.protein,
@@ -250,6 +257,16 @@ function plannedToRow(p: PlannedMeal, userId: string) {
   };
 }
 
+function waterToRow(w: WaterEntry, userId: string) {
+  return { id: w.id, user_id: userId, entry_date: w.date, ml: w.ml, created_at: w.createdAt };
+}
+
+function measurementToRow({ id, date, createdAt, waist, chest, hips, thigh, arm }: Measurement, userId: string) {
+  return { id, user_id: userId, entry_date: date, waist, chest, hips, thigh, arm, created_at: createdAt };
+}
+
+type WaterRow = Omit<ReturnType<typeof waterToRow>, "user_id">;
+type MeasurementRow = Omit<ReturnType<typeof measurementToRow>, "user_id">;
 type WeightRow = Omit<ReturnType<typeof weightToRow>, "user_id">;
 type TemplateRow = Omit<ReturnType<typeof templateToRow>, "user_id">;
 type PlannedRow = Omit<ReturnType<typeof plannedToRow>, "user_id">;
@@ -353,6 +370,9 @@ const PROFILE_COLUMNS =
   "display_name, sex, birth_date, height_cm, weight_kg, activity, goal, kcal_target, protein_target_g, fat_target_g, carbs_target_g, default_household_id";
 const RECIPE_COLUMNS = "id, name, servings, total_grams, notes, created_at, recipe_items(food_id, grams, position)";
 const PANTRY_COLUMNS = "id, food_id, grams_left, package_grams, low_threshold_grams, created_at";
+const WATER_COLUMNS = "id, entry_date, ml, created_at";
+const WATER_DAYS_BACK = 60;
+const MEASUREMENT_COLUMNS = "id, entry_date, waist, chest, hips, thigh, arm, created_at";
 const WEIGHT_COLUMNS = "id, entry_date, kg, created_at";
 const TEMPLATE_COLUMNS = "id, kind, name, items, created_at";
 const PLANNED_COLUMNS =
@@ -391,6 +411,7 @@ function rowToProfile(r: ProfileRow | undefined): Profile {
     activity: r?.activity ?? null,
     goal: r?.goal ?? null,
     targets: kcal !== null && protein !== null && fat !== null && carbs !== null ? { kcal, protein, fat, carbs } : null,
+    waterGoalMl: null, // Read by readTracked().
     householdId: r?.default_household_id ?? null,
   };
 }
@@ -556,18 +577,66 @@ async function readExtended(db: SupabaseClient, userId: string): Promise<Extende
   }
 }
 
+type Tracked = Pick<Snapshot, "tracked" | "water" | "measurements"> & { waterGoalMl: number | null };
+
+/** tracked = false: the water_measurements_diary_reminder migration has not been run. */
+async function readTracked(db: SupabaseClient, userId: string): Promise<Tracked> {
+  try {
+    // The tables first: without them the column is missing too, and that is another kind of error.
+    const [water, measurements] = await Promise.all([
+      readAll<WaterRow>((from, to) =>
+        db
+          .from(TABLES.water)
+          .select(WATER_COLUMNS)
+          .eq("user_id", userId)
+          .gte("entry_date", addDays(toDateKey(new Date()), -WATER_DAYS_BACK))
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
+      readAll<MeasurementRow>((from, to) =>
+        db
+          .from(TABLES.measurement)
+          .select(MEASUREMENT_COLUMNS)
+          .eq("user_id", userId)
+          .order("entry_date")
+          .range(from, to),
+      ),
+    ]);
+    const goals = unwrap(
+      (await db.from(TABLES.profile).select("water_goal_ml").eq("user_id", userId)) as Result<
+        { water_goal_ml: number | null }[]
+      >,
+    );
+    return {
+      tracked: true,
+      water: water.map((w) => ({ id: w.id, date: w.entry_date, ml: w.ml, createdAt: w.created_at })),
+      measurements: measurements.map(({ entry_date, created_at, ...m }) => ({
+        ...m,
+        date: entry_date,
+        createdAt: created_at,
+      })),
+      waterGoalMl: goals[0]?.water_goal_ml ?? null,
+    };
+  } catch (e) {
+    if (!(e instanceof RemoteError) || e.status !== 404) throw e;
+    return { tracked: false, water: [], measurements: [], waterGoalMl: null };
+  }
+}
+
 export async function readSnapshot(db: SupabaseClient, userId: string): Promise<Snapshot> {
-  const [profiles, shared, extra] = await Promise.all([
+  const [profiles, shared, extra, { waterGoalMl, ...tracking }] = await Promise.all([
     db.from(TABLES.profile).select(PROFILE_COLUMNS).eq("user_id", userId) as unknown as Promise<Result<ProfileRow[]>>,
     readShared(db, userId),
     readExtended(db, userId),
+    readTracked(db, userId),
   ]);
   const pantryColumns = extra.extended ? `${PANTRY_COLUMNS}, batches` : PANTRY_COLUMNS;
-  const profile = rowToProfile(unwrap(profiles)[0]);
+  const profile = { ...rowToProfile(unwrap(profiles)[0]), waterGoalMl };
   const household = profile.householdId;
   const ofHousehold = <T>(read: (id: string) => Promise<T[]>) => (household ? read(household) : Promise.resolve([]));
 
-  const [meals, foods, recipes, entries, pantry, moves, shopping] = await Promise.all([
+  const [meals, foods, recipes, entries, pantry, latestMoves, pricedMoves, shopping] = await Promise.all([
     readAll<MealRow>((from, to) =>
       db
         .from(TABLES.meal)
@@ -594,10 +663,14 @@ export async function readSnapshot(db: SupabaseClient, userId: string): Promise<
       db.from(TABLES.entry).select(ENTRY_COLUMNS).eq("user_id", userId).order("created_at").order("id").range(from, to),
     ),
     ofHousehold((id) =>
-      readAll<PantryItemRow>((from, to) =>
-        db.from(TABLES.pantryItem).select(pantryColumns).eq("household_id", id).order("id").range(from, to) as unknown as PromiseLike<
-          Result<PantryItemRow[]>
-        >,
+      readAll<PantryItemRow>(
+        (from, to) =>
+          db
+            .from(TABLES.pantryItem)
+            .select(pantryColumns)
+            .eq("household_id", id)
+            .order("id")
+            .range(from, to) as unknown as PromiseLike<Result<PantryItemRow[]>>,
       ),
     ),
     ofHousehold(async (id) =>
@@ -609,6 +682,20 @@ export async function readSnapshot(db: SupabaseClient, userId: string): Promise<
           .order("created_at", { ascending: false })
           .order("id")
           .limit(MAX_MOVES)) as unknown as Result<MoveRow[]>,
+      ),
+    ),
+    ofHousehold((id) =>
+      readAll<MoveRow>(
+        (from, to) =>
+          db
+            .from(TABLES.move)
+            .select(`${MOVE_COLUMNS}, pantry_items!inner(household_id)`)
+            .eq("pantry_items.household_id", id)
+            .not("price_cents", "is", null)
+            .gte("created_at", addDays(toDateKey(new Date()), -PRICE_DAYS_BACK))
+            .order("created_at")
+            .order("id")
+            .range(from, to) as unknown as PromiseLike<Result<MoveRow[]>>,
       ),
     ),
     ofHousehold((id) =>
@@ -624,9 +711,13 @@ export async function readSnapshot(db: SupabaseClient, userId: string): Promise<
     ),
   ]);
 
+  const latestIds = new Set(latestMoves.map((m) => m.id));
+  const moves = [...pricedMoves.filter((m) => !latestIds.has(m.id)), ...latestMoves.reverse()];
+
   return {
     ...shared,
     ...extra,
+    ...tracking,
     meals: meals.map((m) => ({ id: m.id, key: null, name: m.name, position: m.position })),
     foods: foods.map(rowToFood),
     recipes: recipes.map(rowToRecipe),
@@ -641,7 +732,7 @@ export async function readSnapshot(db: SupabaseClient, userId: string): Promise<
       ...(i.batches?.length && { batches: i.batches }),
       createdAt: i.created_at,
     })),
-    moves: moves.reverse().map(rowToMove),
+    moves: moves.map(rowToMove),
     shopping: shopping.map((s) => ({
       id: s.id,
       foodId: s.food_id,
@@ -667,7 +758,7 @@ export async function readSharedFoods(db: SupabaseClient): Promise<CatalogFood[]
   return rows.map((r) => ({ ...rowToFood(r), terms: r.search_terms }));
 }
 
-type Saver = { db: SupabaseClient; userId: string; householdId: string | null; extended: boolean };
+type Saver = { db: SupabaseClient; userId: string; householdId: string | null; extended: boolean; tracked: boolean };
 
 type Put<K extends ChangeKind> = Extract<PendingChange, { op: "put"; kind: K }>;
 const values = <K extends ChangeKind>(changes: PendingChange[], kind: K): Put<K>["value"][] =>
@@ -710,7 +801,9 @@ async function send(saver: Saver, changes: PendingChange[]): Promise<void> {
       return saveRecipes(db, userId, values(changes, "recipe"));
     case "profile": {
       for (const { patch } of values(changes, "profile")) {
-        unwrap(await table.update(profileToRow(patch)).eq("user_id", userId).select("user_id"));
+        const row = profileToRow(patch, saver.tracked);
+        if (Object.keys(row).length === 0) continue;
+        unwrap(await table.update(row).eq("user_id", userId).select("user_id"));
       }
       return;
     }
@@ -735,9 +828,7 @@ async function send(saver: Saver, changes: PendingChange[]): Promise<void> {
       unwrap(await table.upsert(values(changes, "entry").map((v) => entryToRow(v, userId))).select("id"));
       return;
     case "pantryItem":
-      unwrap(
-        await table.upsert(values(changes, "pantryItem").map((v) => pantryItemToRow(v, saver))).select("id"),
-      );
+      unwrap(await table.upsert(values(changes, "pantryItem").map((v) => pantryItemToRow(v, saver))).select("id"));
       return;
     case "weight":
       unwrap(await table.upsert(values(changes, "weight").map((v) => weightToRow(v, userId))).select("id"));
@@ -747,6 +838,12 @@ async function send(saver: Saver, changes: PendingChange[]): Promise<void> {
       return;
     case "planned":
       unwrap(await table.upsert(values(changes, "planned").map((v) => plannedToRow(v, userId))).select("id"));
+      return;
+    case "water":
+      unwrap(await table.upsert(values(changes, "water").map((v) => waterToRow(v, userId))).select("id"));
+      return;
+    case "measurement":
+      unwrap(await table.upsert(values(changes, "measurement").map((v) => measurementToRow(v, userId))).select("id"));
       return;
     case "shopping":
       unwrap(await table.upsert(values(changes, "shopping").map((v) => shoppingToRow(v, householdId))).select("id"));
@@ -767,6 +864,7 @@ export async function sendChanges(
   const rank = (c: PendingChange) => (c.op === "delete" ? ORDER.length : ORDER.indexOf(c.kind));
   const outbox = pending
     .filter((c) => saver.extended || !EXTENDED_KINDS.includes(c.kind))
+    .filter((c) => saver.tracked || !TRACKED_KINDS.includes(c.kind))
     .sort((a, b) => rank(a) - rank(b));
   let rejected = 0;
   for (let i = 0; i < outbox.length;) {

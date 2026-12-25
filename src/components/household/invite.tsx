@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createInvite, SharingError, type SharingProblem } from "@/lib/household/actions";
@@ -30,13 +31,7 @@ export function useSharing() {
 
 export function Problem({ problem }: { problem: SharingProblem | null }) {
   const t = useTranslations("sharing");
-  return (
-    problem && (
-      <p className="text-destructive text-sm" role="alert">
-        {t(`problem.${problem}`)}
-      </p>
-    )
-  );
+  return problem && <FormError>{t(`problem.${problem}`)}</FormError>;
 }
 
 /** Makes a code to give to somebody. */

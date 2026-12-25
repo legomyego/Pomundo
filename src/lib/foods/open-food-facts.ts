@@ -32,7 +32,7 @@ function amount(value: unknown): number | null {
   return Number.isFinite(n) && n >= 0 ? round2(n) : null;
 }
 
-export function toFoodDraft(code: string, product: Json): FoodDraft {
+function toFoodDraft(code: string, product: Json): FoodDraft {
   const nutriments = asObject(product.nutriments);
   const per100 = (key: string) => amount(nutriments[`${key}_100g`]);
   const kj = per100("energy-kj") ?? per100("energy"); // "energy" is always in kJ

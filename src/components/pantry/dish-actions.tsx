@@ -4,17 +4,18 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Undo2 } from "lucide-react";
 import { useMealName } from "@/components/diary/meal-name";
+import { MealSelect } from "@/components/diary/meal-select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/select";
-import { toDateKey } from "@/lib/dates";
 import { addDish } from "@/lib/diary/add-dish";
+import { firstFreeMeal } from "@/lib/diary/first-free-meal";
 import type { FoodIndex } from "@/lib/foods/all-foods";
 import type { Food } from "@/lib/foods/types";
 import { macrosForGrams } from "@/lib/nutrition";
 import { undoCooking, untouchedCooking } from "@/lib/pantry/cook";
 import type { PantryItem } from "@/lib/pantry/types";
 import type { AppData } from "@/lib/store/data";
+import { useToday } from "@/lib/use-today";
 
 type Props = { item: PantryItem; food: Food; data: AppData; foods: FoodIndex };
 
@@ -22,11 +23,8 @@ type Props = { item: PantryItem; food: Food; data: AppData; foods: FoodIndex };
 export function EatServing({ item, food, data, foods }: Props) {
   const t = useTranslations("cooking");
   const mealName = useMealName();
-  const today = toDateKey(new Date());
-  const [mealId, setMealId] = useState(() => {
-    const eatenIn = new Set(data.entries.filter((e) => e.date === today).map((e) => e.mealId));
-    return (data.meals.find((m) => !eatenIn.has(m.id)) ?? data.meals.at(-1))?.id ?? "";
-  });
+  const today = useToday();
+  const [mealId, setMealId] = useState(() => firstFreeMeal(data, today));
   const [savedTo, setSavedTo] = useState<string | null>(null);
   const meal = data.meals.find((m) => m.id === mealId);
   const grams = Math.min(food.pieceGrams ?? item.gramsLeft, item.gramsLeft);
@@ -37,13 +35,7 @@ export function EatServing({ item, food, data, foods }: Props) {
         <>
           <Label htmlFor="dish-meal">{t("eatIn")}</Label>
           <div className="flex gap-2">
-            <NativeSelect id="dish-meal" value={mealId} onChange={(e) => setMealId(e.target.value)}>
-              {data.meals.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {mealName(m)}
-                </option>
-              ))}
-            </NativeSelect>
+            <MealSelect id="dish-meal" value={mealId} meals={data.meals} onChange={setMealId} />
             <Button
               onClick={() => {
                 const macros = macrosForGrams(food, grams);

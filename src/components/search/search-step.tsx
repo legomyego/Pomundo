@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Calculator, CookingPot, Plus, ScanBarcode } from "lucide-react";
+import { FoodName } from "@/components/diary/food-name";
+import { useMacroLine } from "@/components/diary/macro-line";
 import { ServingsLeft } from "@/components/pantry/servings-left";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +12,8 @@ import type { DiaryEntry } from "@/lib/diary/types";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { searchByName, searchFoods, searchRecipes } from "@/lib/foods/search";
 import type { CatalogFood, Food } from "@/lib/foods/types";
+import { useStateWords } from "@/lib/foods/use-state-words";
 import type { PantryItem } from "@/lib/pantry/types";
-import type { Macros } from "@/lib/nutrition";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { Recipe } from "@/lib/recipes/types";
 
@@ -44,20 +46,12 @@ export function SearchStep({
   onQuickEntry,
 }: Props) {
   const t = useTranslations("search");
-  const td = useTranslations("diary");
-  const tf = useTranslations("food");
-  const format = useFormatter();
-  const n = (v: number) => format.number(v, { maximumFractionDigits: 0 });
+  const stateWords = useStateWords();
 
   const { foods, entries } = data;
   const results = useMemo(
-    () =>
-      searchFoods(query, { foods, entries }, catalog, {
-        raw: tf("stateWords.raw"),
-        dry: tf("stateWords.dry"),
-        cooked: tf("stateWords.cooked"),
-      }),
-    [query, foods, entries, catalog, tf],
+    () => searchFoods(query, { foods, entries }, catalog, stateWords),
+    [stateWords, query, foods, entries, catalog],
   );
   const index = useFoodIndex(data);
   const recipes = onPickRecipe ? searchRecipes(query, data.recipes, entries) : [];
@@ -65,8 +59,7 @@ export function SearchStep({
     query,
     cooked.map((c) => ({ ...c, name: c.food.name })),
   );
-  const total = (m: Macros) =>
-    td("mealTotal", { kcal: n(m.kcal), protein: n(m.protein), fat: n(m.fat), carbs: n(m.carbs) });
+  const total = useMacroLine();
   const searching = query.trim() !== "";
 
   return (
@@ -175,8 +168,7 @@ export function SearchStep({
                   onClick={() => onPick(food)}
                 >
                   <span className="block break-words">
-                    {food.name}
-                    {food.state && <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>}
+                    <FoodName name={food.name} state={food.state} />
                   </span>
                   <span className="text-muted-foreground block text-xs tabular-nums">
                     {food.brand && `${food.brand} · `}

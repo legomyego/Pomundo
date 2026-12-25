@@ -9,7 +9,8 @@ import { dayExtras, FIBER_MIN_GRAMS } from "./extras";
 const OVER = 1.05;
 const SHORT = 0.9;
 const MIN_DAYS = 3; // before anything can be called regular
-const GOOD_COVERAGE = 0.9; // of the calories of a day, as in the line under its total
+/** Below this share of the calories of a day its fibre, salt and sugar say too little. */
+export const GOOD_COVERAGE = 0.9;
 
 export type WeekDay = {
   date: string;
@@ -29,7 +30,7 @@ export type WeekResults = {
   shortages: Shortage[];
 };
 
-export const isOver = (kcal: number, target: number) => kcal > target * OVER;
+const isOver = (kcal: number, target: number) => kcal > target * OVER;
 
 export function weekResults(
   monday: string,
@@ -76,7 +77,11 @@ export function weekResults(
     average,
     shortages: [
       ...(["protein", "kcal", "fat", "carbs"] as const).flatMap((key) =>
-        shortage(key, counted.map((d) => d[key]), target[key]),
+        shortage(
+          key,
+          counted.map((d) => d[key]),
+          target[key],
+        ),
       ),
       ...shortage("fiber", fiber, FIBER_MIN_GRAMS),
     ],

@@ -1,2 +1,1 @@
-// Not used any more, this file can be deleted.
-export {};
+export {}; // Not used any more: delete this file.

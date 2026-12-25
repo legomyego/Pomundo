@@ -19,7 +19,6 @@
     "eaten": "Eaten",
     "left": "Left",
     "target": "Target",
-    "deviation": "Difference",
     "kcal": "kcal",
     "grams": "g",
     "protein": "Protein",
@@ -474,9 +473,6 @@
     "submit": "Add to pantry",
     "back": "Back",
     "invalid": "Enter an amount and a weight above zero. The price is optional."
-  },
-  "placeholder": {
-    "soon": "This section is coming soon."
   },
   "suggest": {
     "open": "What to eat from the pantry",

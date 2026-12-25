@@ -12,16 +12,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { loadDraft, removeDraft, saveDraft } from "@/lib/drafts";
+import { Textarea } from "@/components/ui/textarea";
+import { useDraft } from "@/lib/drafts";
 import { MAX_MESSAGE_CHARS, reportMessage } from "@/lib/problems/report";
-
-const DRAFT = "problem";
 
 /** The button "Сообщить о проблеме" with its form. */
 export function ReportDialog({ className }: { className?: string }) {
   const t = useTranslations("problems");
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  const { value: text, set: setText } = useDraft("problem", "");
   const [state, setState] = useState<"writing" | "sending" | "sent" | "waiting">("writing");
   const done = state === "sent" || state === "waiting";
 
@@ -29,18 +28,11 @@ export function ReportDialog({ className }: { className?: string }) {
     e.preventDefault();
     setState("sending");
     setState(await reportMessage(text));
-    edit("");
-  }
-
-  function edit(next: string) {
-    setText(next);
-    if (next) saveDraft(DRAFT, next);
-    else removeDraft(DRAFT);
+    setText("");
   }
 
   function handleOpen(next: boolean) {
     if (next && done) setState("writing");
-    if (next && !text) setText(loadDraft<string>(DRAFT) ?? "");
     setOpen(next);
   }
 
@@ -62,15 +54,14 @@ export function ReportDialog({ className }: { className?: string }) {
           </DialogFooter>
         ) : (
           <form onSubmit={handleSubmit} className="grid gap-4">
-            <textarea
+            <Textarea
               rows={5}
               required
               aria-label={t("text")}
               placeholder={t("placeholder")}
               maxLength={MAX_MESSAGE_CHARS}
               value={text}
-              onChange={(e) => edit(e.target.value)}
-              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm"
+              onChange={(e) => setText(e.target.value)}
             />
             <DialogFooter>
               <Button type="submit" disabled={state === "sending" || text.trim() === ""}>

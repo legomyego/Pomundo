@@ -4,7 +4,7 @@ import { copyEntries } from "@/lib/diary/copy";
 import type { DiaryEntry } from "@/lib/diary/types";
 import type { FoodIndex } from "@/lib/foods/all-foods";
 import { newId } from "@/lib/ids";
-import { change } from "@/lib/store/store";
+import { batch, change } from "@/lib/store/store";
 import type { MealTemplate, TemplateItem } from "./types";
 
 function toItem(entry: DiaryEntry): TemplateItem {
@@ -32,11 +32,9 @@ export const templateActions = {
  */
 export function addAgain(items: TemplateItem[], date: string, mealId: string | null, foods: FoodIndex): string[] {
   const meals = mealId ? [mealId] : [...new Set(items.map((i) => i.mealId))];
-  return meals.flatMap((id) =>
-    copyEntries(
-      mealId ? items : items.filter((i) => i.mealId === id),
-      { date, mealId: id, fromStock: true },
-      foods,
+  return batch(() =>
+    meals.flatMap((id) =>
+      copyEntries(mealId ? items : items.filter((i) => i.mealId === id), { date, mealId: id, fromStock: true }, foods),
     ),
   );
 }

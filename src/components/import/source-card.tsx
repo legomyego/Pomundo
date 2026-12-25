@@ -6,6 +6,7 @@ import { FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useDraft } from "@/lib/drafts";
 import { parseSheet, type Sheet } from "@/lib/sheet-import/table";
 
@@ -57,7 +58,7 @@ export function SourceCard({ onRead }: { onRead: (sheet: Sheet) => void }) {
           <Label htmlFor="import-text" className="leading-snug">
             {t("paste")}
           </Label>
-          <textarea
+          <Textarea
             id="import-text"
             rows={5}
             value={text}
@@ -65,7 +66,6 @@ export function SourceCard({ onRead }: { onRead: (sheet: Sheet) => void }) {
               setText(e.target.value);
               setError(null);
             }}
-            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-base outline-none focus-visible:ring-[3px] md:text-sm"
           />
         </div>
         {error && (

@@ -3,8 +3,11 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useHomeStock } from "@/components/pantry/home-stock";
+import { RecipeAmountStep } from "@/components/recipes/recipe-amount-step";
 import { AmountStep, type AmountContext } from "@/components/scanner/amount-step";
 import type { RecipeAmountContext } from "@/components/search/search-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormError } from "@/components/ui/form-error";
 import type { FoodEntryInput } from "@/lib/diary/types";
 import { useFoodIndex, type FoodIndex } from "@/lib/foods/all-foods";
 import type { Food } from "@/lib/foods/types";
@@ -91,25 +94,17 @@ export function RecipeAmount({ recipe, onSave, ...context }: RecipeAmountContext
     data && facts.grams > 0 ? planRecipeStock(recipe, facts.grams, grams, data.pantry, foods) : [];
 
   return (
-    <AmountStep
+    <RecipeAmountStep
       {...context}
-      food={{ name: recipe.name, ...facts.per100 }}
+      recipe={recipe}
       amountLabel={tr("amount")}
       submitLabel={t("addToDiary")}
-      quick={[1, 0.5, 2].map((n) => ({
-        label: tr("servingsQuick", { n, grams: Math.round(facts.servingGrams * n) }),
-        grams: facts.servingGrams * n,
-      }))}
       extra={(grams) => {
         const plans = plan(grams ?? 0);
         const ready = cookedItem(recipe.id, data?.pantry ?? [], foods) !== null;
         return (
           <>
-            {facts.missing > 0 && (
-              <p className="text-destructive text-sm" role="alert">
-                {tr("missing", { count: facts.missing })}
-              </p>
-            )}
+            {facts.missing > 0 && <FormError>{tr("missing", { count: facts.missing })}</FormError>}
             {plans.length > 0 && (
               <StockChoice label={ts(ready ? "use" : "recipe")} checked={fromStock} onChange={setFromStock}>
                 {grams !== null && plans.map((p, i) => <PlanLine key={i} plan={p} foods={foods} />)}
@@ -154,12 +149,7 @@ type StockChoiceProps = {
 export function StockChoice({ label, checked, onChange, children }: StockChoiceProps) {
   return (
     <label className="flex items-start gap-2 text-sm">
-      <input
-        type="checkbox"
-        className="accent-primary mt-0.5 size-4 shrink-0"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
+      <Checkbox checked={checked} onCheckedChange={onChange} />
       <span>
         {label}
         <span className="text-muted-foreground block text-xs tabular-nums">{children}</span>

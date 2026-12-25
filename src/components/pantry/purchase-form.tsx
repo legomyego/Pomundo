@@ -2,21 +2,24 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { FoodName } from "@/components/diary/food-name";
 import { usePrice } from "@/components/pantry/use-price";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { saveFood } from "@/lib/foods/local-store";
 import type { Food, FoodInput } from "@/lib/foods/types";
-import { parseNumber, round2 } from "@/lib/numbers";
+import { MAX_STOCK_GRAMS } from "@/lib/max-amounts";
+import { formatInput, parseNumber, round2 } from "@/lib/numbers";
 import { pantryActions } from "@/lib/pantry/actions";
 import { canExtend } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
 
-const MAX_GRAMS = 1_000_000;
-const show = (v: number | null | undefined) => (v ? String(round2(v)).replace(".", ",") : "");
+/** 0 is no amount: the field stays empty. */
+const show = (v: number | null | undefined) => formatInput(v || null);
 
 type Props = {
   food: FoodInput;
@@ -34,7 +37,6 @@ type Props = {
 /** What was bought: packages by weight or pieces, with an optional price. Puts it into the stock. */
 export function PurchaseForm({ food, resolve, packageGrams, neededGrams, onBack, backLabel, onDone }: Props) {
   const t = useTranslations("purchase");
-  const tf = useTranslations("food");
   const te = useTranslations("expiry");
   const price = usePrice();
   const [pieces, setPieces] = useState(Boolean(food.pieceGrams));
@@ -53,7 +55,7 @@ export function PurchaseForm({ food, resolve, packageGrams, neededGrams, onBack,
   const parsedUnit = parseNumber(unit) ?? 0;
   const parsedCost = parseNumber(cost);
   const grams = round2(parsedCount * parsedUnit);
-  const valid = grams > 0 && grams <= MAX_GRAMS && !Number.isNaN(parsedCost);
+  const valid = grams > 0 && grams <= MAX_STOCK_GRAMS && !Number.isNaN(parsedCost);
   // The price of pieces is for all of them: that is how a box of eggs is sold.
   const priceCents = parsedCost === null ? null : Math.round(parsedCost * 100 * (pieces ? 1 : parsedCount));
 
@@ -99,8 +101,7 @@ export function PurchaseForm({ food, resolve, packageGrams, neededGrams, onBack,
   return (
     <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
       <p className="text-base font-medium break-words">
-        {food.name}
-        {food.state && <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>}
+        <FoodName name={food.name} state={food.state} />
       </p>
 
       <div role="group" aria-label={t("by")} className="flex gap-2">
@@ -126,23 +127,14 @@ export function PurchaseForm({ food, resolve, packageGrams, neededGrams, onBack,
       {data && canExtend(data) && (
         <div className="grid gap-2">
           <Label htmlFor="purchase-date">{te("purchase")}</Label>
-          <Input
-            id="purchase-date"
-            type="date"
-            value={bestBefore}
-            onChange={(e) => setBestBefore(e.target.value)}
-          />
+          <Input id="purchase-date" type="date" value={bestBefore} onChange={(e) => setBestBefore(e.target.value)} />
         </div>
       )}
 
       <p className="min-h-5 text-sm font-medium tabular-nums" aria-live="polite">
         {valid && (priceCents === null ? t("total", { grams }) : t("totalPrice", { grams, price: price(priceCents) }))}
       </p>
-      {invalid && (
-        <p className="text-destructive text-sm" role="alert">
-          {t("invalid")}
-        </p>
-      )}
+      {invalid && <FormError>{t("invalid")}</FormError>}
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onBack}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { createListeners } from "@/lib/browser-store";
 import { reportError } from "@/lib/problems/report";
 import type { FoundFoods } from "@/lib/foods/found";
 import type { AiAnswer, AiProblem, AiStatus, AiUsage } from "./types";
@@ -10,13 +11,13 @@ import type { AiAnswer, AiProblem, AiStatus, AiUsage } from "./types";
 let status: AiStatus | null = null;
 let readAt = 0;
 let reading: Promise<void> | null = null;
-const listeners = new Set<() => void>();
+const { notify, subscribe } = createListeners();
 const FRESH_MS = 60_000;
 
-export function setAiStatus(next: AiStatus) {
+function setAiStatus(next: AiStatus) {
   status = next;
   readAt = Date.now();
-  listeners.forEach((l) => l());
+  notify();
 }
 
 async function readStatus() {
@@ -28,7 +29,7 @@ async function readStatus() {
   }
 }
 
-export function refreshAiStatus(): Promise<void> {
+function refreshAiStatus(): Promise<void> {
   reading ??= readStatus().finally(() => (reading = null));
   return reading;
 }
@@ -39,10 +40,7 @@ export function useAiStatus(): AiStatus | null {
     if (Date.now() - readAt > FRESH_MS) void refreshAiStatus();
   }, []);
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => status,
     () => null,
   );

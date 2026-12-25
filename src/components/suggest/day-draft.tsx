@@ -2,24 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Pencil, Plus, Replace, Shuffle, Trash2, X } from "lucide-react";
+import { Plus, Shuffle } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
-import { useHomeStock } from "@/components/pantry/home-stock";
-import { AmountStep, type AmountContext, type QuickAmount } from "@/components/scanner/amount-step";
+import { RecipeAmountStep } from "@/components/recipes/recipe-amount-step";
 import { FoodDialog } from "@/components/search/search-dialog";
-import { useMissingLine, usePartAmount } from "@/components/suggest/amounts";
+import { useMissingLine } from "@/components/suggest/amounts";
+import { FitButton, PartFoodAmount, PartRow, sourceOf } from "@/components/suggest/day-part";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { RowMenu } from "@/components/ui/row-menu";
-import { addDish } from "@/lib/diary/add-dish";
+import { addDishes } from "@/lib/diary/add-dish";
 import type { Macros } from "@/lib/nutrition";
-import { parseNumber } from "@/lib/numbers";
-import type { Food } from "@/lib/foods/types";
 import { plannerActions } from "@/lib/planner/actions";
 import type { Missing } from "@/lib/planner/needs";
-import { recipeFacts } from "@/lib/recipes/calc";
 import {
   dayMissing,
   dayTotal,
@@ -34,8 +28,6 @@ import {
   type DraftPart,
 } from "@/lib/suggest/day";
 import type { DayContext } from "@/lib/suggest/sources";
-
-const MAX_GRAMS = 10_000;
 
 type Props = {
   context: DayContext;
@@ -56,7 +48,6 @@ type Picking = { mealId: string; index: number | null };
 export function DayDraft({ context, meals, left, mealName, onChange, onBack, onPlanned, onEaten }: Props) {
   const t = useTranslations("restDay");
   const td = useTranslations("diary");
-  const tr = useTranslations("recipes");
   const line = useMacroLine();
   const missingLine = useMissingLine(context.foods);
   const [picking, setPicking] = useState<Picking | null>(null);
@@ -87,7 +78,10 @@ export function DayDraft({ context, meals, left, mealName, onChange, onBack, onP
     // The same food twice in a meal would be two lines for one thing.
     const others = parts.map((p, i) => (i !== picking.index && partId(p) === partId(part) ? null : p));
     const next = picking.index === null ? [...others, part] : others.map((p, i) => (i === picking.index ? part : p));
-    setParts(picking.mealId, next.filter((p) => p !== null));
+    setParts(
+      picking.mealId,
+      next.filter((p) => p !== null),
+    );
     setPicking(null);
   }
 
@@ -138,7 +132,12 @@ export function DayDraft({ context, meals, left, mealName, onChange, onBack, onP
                     )
                   }
                   onReplace={() => setPicking({ mealId: meal.mealId, index: i })}
-                  onRemove={() => setParts(meal.mealId, meal.parts.filter((_, j) => j !== i))}
+                  onRemove={() =>
+                    setParts(
+                      meal.mealId,
+                      meal.parts.filter((_, j) => j !== i),
+                    )
+                  }
                 />
               ))}
             </ul>
@@ -183,12 +182,12 @@ export function DayDraft({ context, meals, left, mealName, onChange, onBack, onP
           variant="outline"
           disabled={isEmpty}
           onClick={() => {
-            for (const { mealId, parts } of meals) {
-              for (const { food, recipe, grams, macros } of parts) {
-                const name = (recipe ?? food)!.name;
-                addDish({ date: context.date, mealId, name, food, recipe, grams, macros }, context.foods);
-              }
-            }
+            addDishes(
+              meals.flatMap(({ mealId, parts }) =>
+                parts.map((part) => ({ ...part, date: context.date, mealId, name: (part.recipe ?? part.food)!.name })),
+              ),
+              context.foods,
+            );
             onEaten();
           }}
         >
@@ -217,168 +216,15 @@ export function DayDraft({ context, meals, left, mealName, onChange, onBack, onP
         amount={(rest) => (
           <PartFoodAmount {...rest} onSave={(food, grams) => pick(draftPart({ food }, grams, context.foods))} />
         )}
-        recipeAmount={({ recipe, ...rest }) => {
-          const { per100, servingGrams } = recipeFacts(recipe, context.foods);
-          return (
-            <AmountStep
-              {...rest}
-              food={{ name: recipe.name, ...per100 }}
-              submitLabel={t("use")}
-              quick={[1, 0.5, 2].map(
-                (n): QuickAmount => ({
-                  label: tr("servingsQuick", { n, grams: Math.round(servingGrams * n) }),
-                  grams: servingGrams * n,
-                }),
-              )}
-              onSave={(grams) => pick(draftPart({ recipe }, grams, context.foods))}
-              extra={() => <FitButton onClick={() => pick(draftPart({ recipe }, null, context.foods))} />}
-            />
-          );
-        }}
+        recipeAmount={(rest) => (
+          <RecipeAmountStep
+            {...rest}
+            submitLabel={t("use")}
+            onSave={(grams) => pick(draftPart({ recipe: rest.recipe }, grams, context.foods))}
+            extra={() => <FitButton onClick={() => pick(draftPart({ recipe: rest.recipe }, null, context.foods))} />}
+          />
+        )}
       />
     </div>
-  );
-}
-
-function FitButton({ onClick }: { onClick: () => void }) {
-  const t = useTranslations("restDay");
-  return (
-    <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal" onClick={onClick}>
-      {t("fit")}
-    </Button>
-  );
-}
-
-/** grams = null: the app chooses them. */
-function PartFoodAmount({
-  resolve,
-  onSave,
-  ...context
-}: AmountContext & { onSave: (food: Food, grams: number | null) => void }) {
-  const t = useTranslations("restDay");
-  const home = useHomeStock(context.food, "whole");
-  function save(grams: number | null) {
-    if (!home.isReady(grams)) return;
-    const food = resolve();
-    home.save(food, grams);
-    onSave(food, grams);
-  }
-  return (
-    <AmountStep
-      {...context}
-      submitLabel={t("use")}
-      onSave={save}
-      extra={(grams) => (
-        <>
-          <FitButton onClick={() => save(null)} />
-          {home.question(grams)}
-        </>
-      )}
-    />
-  );
-}
-
-const sourceOf = ({ food, recipe }: DraftPart) => (recipe ? { recipe } : { food: food! });
-
-type RowProps = {
-  part: DraftPart;
-  missing: Missing[];
-  missingLine: (missing: Missing[]) => string;
-  onGrams: (grams: number) => void;
-  onReplace: () => void;
-  onRemove: () => void;
-};
-
-function PartRow({ part, missing, missingLine, onGrams, onReplace, onRemove }: RowProps) {
-  const t = useTranslations("restDay");
-  const td = useTranslations("diary");
-  const tf = useTranslations("food");
-  const amount = usePartAmount();
-  /** null = the grams are not being changed. */
-  const [typed, setTyped] = useState<string | null>(null);
-  const name = (part.recipe ?? part.food)!.name;
-
-  if (typed !== null) {
-    const grams = parseNumber(typed);
-    const valid = grams !== null && grams > 0 && grams <= MAX_GRAMS;
-    return (
-      <li>
-        <form
-          className="grid gap-1 py-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!valid) return;
-            onGrams(grams);
-            setTyped(null);
-          }}
-        >
-          <span className="text-sm break-words">{name}</span>
-          <span className="flex items-center gap-1">
-            <Input
-              autoFocus
-              inputMode="decimal"
-              autoComplete="off"
-              aria-label={t("gramsOf", { name })}
-              aria-invalid={!valid || undefined}
-              value={typed}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => setTyped(e.target.value)}
-            />
-            <Button type="submit" variant="ghost" size="icon" aria-label={t("saveGrams")}>
-              <Check />
-            </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label={td("cancel")} onClick={() => setTyped(null)}>
-              <X />
-            </Button>
-          </span>
-        </form>
-      </li>
-    );
-  }
-
-  return (
-    <li>
-      <RowMenu
-        items={
-          <>
-            <DropdownMenuItem onSelect={() => setTyped(String(Math.round(part.grams)))}>
-              <Pencil />
-              {t("grams")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onReplace}>
-              <Replace />
-              {t("replace")}
-            </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={onRemove}>
-              <Trash2 />
-              {t("remove")}
-            </DropdownMenuItem>
-          </>
-        }
-      >
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 break-words">{name}</span>
-          {(part.food?.state || missing.length > 0) && (
-            <span className="text-muted-foreground block text-xs tabular-nums">
-              {[
-                part.food?.state && tf(`stateWeight.${part.food.state}`),
-                missing.length > 0 &&
-                  (part.recipe
-                    ? t("buyFoods", { foods: missingLine(missing) })
-                    : t("buyMore", { grams: Math.ceil(missing[0].grams) })),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          )}
-        </span>
-        <span className="shrink-0 text-right tabular-nums">
-          <span className="block">{amount(part)}</span>
-          <span className="text-muted-foreground block text-xs">
-            {Math.round(part.macros.kcal)} {td("kcal")}
-          </span>
-        </span>
-      </RowMenu>
-    </li>
   );
 }

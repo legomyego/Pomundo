@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
+import { useMacroLine } from "@/components/diary/macro-line";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -68,13 +69,10 @@ export function ProductList({ rows, ...actions }: Props) {
 
 function Row({ row, onLink, onSearch, onCreate, onUnitGrams }: { row: ProductRow } & Omit<Props, "rows">) {
   const t = useTranslations("import");
-  const td = useTranslations("diary");
   const tf = useTranslations("food");
   const format = useFormatter();
   const { product, food, guess, estimate, unitGrams } = row;
-  const n = (v: number) => format.number(v, { maximumFractionDigits: 0 });
-  const total = (m: Macros) =>
-    td("mealTotal", { kcal: n(m.kcal), protein: n(m.protein), fat: n(m.fat), carbs: n(m.carbs) });
+  const total = useMacroLine();
   const foodName = (f: Food) => (f.state ? `${f.name} (${tf(`stateWeight.${f.state}`)})` : f.name);
   const inputId = `unit-${product.key}`;
 
@@ -93,7 +91,9 @@ function Row({ row, onLink, onSearch, onCreate, onUnitGrams }: { row: ProductRow
           </p>
         )}
         {!food && guess && (
-          <p className="text-muted-foreground break-words">{t("maybe", { food: `${foodName(guess)}, ${total(guess)}` })}</p>
+          <p className="text-muted-foreground break-words">
+            {t("maybe", { food: `${foodName(guess)}, ${total(guess)}` })}
+          </p>
         )}
         {!food && estimate && (
           <p className="text-muted-foreground break-words">

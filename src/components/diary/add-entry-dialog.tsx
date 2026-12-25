@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { EMPTY_MACROS, MACRO_FIELDS, MacroInputs, type MacroFields } from "@/components/diary/macro-inputs";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDraft } from "@/lib/drafts";
@@ -24,17 +26,7 @@ type Props = {
   onSave: (entry: Macros & { note: string | null }) => void;
 };
 
-const FIELDS = [
-  { key: "kcal", label: "calories", unit: "kcal" },
-  { key: "protein", label: "protein", unit: "grams" },
-  { key: "fat", label: "fat", unit: "grams" },
-  { key: "carbs", label: "carbs", unit: "grams" },
-] as const;
-
-const EMPTY: { note: string; values: Record<keyof Macros, string> } = {
-  note: "",
-  values: { kcal: "", protein: "", fat: "", carbs: "" },
-};
+const EMPTY: { note: string; values: MacroFields } = { note: "", values: EMPTY_MACROS };
 
 export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) {
   const t = useTranslations("diary");
@@ -49,7 +41,7 @@ export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) 
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = Object.fromEntries(FIELDS.map(({ key }) => [key, parseNumber(values[key])])) as Record<
+    const parsed = Object.fromEntries(MACRO_FIELDS.map(({ key }) => [key, parseNumber(values[key])])) as Record<
       keyof Macros,
       number | null
     >;
@@ -95,28 +87,15 @@ export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) 
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            {FIELDS.map(({ key, label, unit }) => (
-              <div key={key} className="grid gap-2">
-                <Label htmlFor={`entry-${key}`}>
-                  {t(label)}, {t(unit)}
-                </Label>
-                <Input
-                  id={`entry-${key}`}
-                  inputMode="decimal"
-                  value={values[key]}
-                  onChange={(e) => setForm((f) => ({ ...f, values: { ...f.values, [key]: e.target.value } }))}
-                  aria-invalid={key === "kcal" && error ? true : undefined}
-                  autoComplete="off"
-                />
-              </div>
-            ))}
+            <MacroInputs
+              idPrefix="entry"
+              values={values}
+              invalid={(key) => key === "kcal" && error !== null}
+              onChange={(key, value) => setForm((f) => ({ ...f, values: { ...f.values, [key]: value } }))}
+            />
           </div>
 
-          {error && (
-            <p className="text-destructive text-sm" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FormError>{error}</FormError>}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

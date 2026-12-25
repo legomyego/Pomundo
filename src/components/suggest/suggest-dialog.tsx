@@ -4,27 +4,25 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Minus, Plus } from "lucide-react";
+import { FoodName } from "@/components/diary/food-name";
 import { useMacroLine } from "@/components/diary/macro-line";
+import { MealSelect } from "@/components/diary/meal-select";
+import { AppDialog } from "@/components/layout/app-dialog";
+import { usePartAmount } from "@/components/suggest/amounts";
+import { useDayContext } from "@/components/suggest/use-day-context";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/select";
-import { addDish } from "@/lib/diary/add-dish";
-import type { MealSlot } from "@/lib/diary/types";
-import { useFoodIndex, type FoodIndex } from "@/lib/foods/all-foods";
-import { isDish } from "@/lib/foods/kinds";
+import { addDishes } from "@/lib/diary/add-dish";
+import { firstFreeMeal } from "@/lib/diary/first-free-meal";
+import { type FoodIndex } from "@/lib/foods/all-foods";
 import type { Macros } from "@/lib/nutrition";
-import { toDateKey } from "@/lib/dates";
-import { daysToExpiry, SOON_DAYS } from "@/lib/pantry/expiry";
 import { freeStock } from "@/lib/pantry/reserve";
-import { cookedItem, planIngredients } from "@/lib/pantry/stock";
-import type { PantryItem } from "@/lib/pantry/types";
-import { recipeFacts } from "@/lib/recipes/calc";
-import type { Recipe } from "@/lib/recipes/types";
 import type { AppData } from "@/lib/store/data";
-import { useAppData } from "@/lib/store/store";
+import { partId } from "@/lib/suggest/day";
 import { useSuggestChoices } from "@/lib/suggest/skip";
-import { isIngredient, suggestMeals, type Suggestion } from "@/lib/suggest/suggest";
+import { selectable, sources } from "@/lib/suggest/sources";
+import { suggestMeals, type Suggestion } from "@/lib/suggest/suggest";
+import { useToday } from "@/lib/use-today";
 
 const PAGE = 5;
 const MIN_KCAL = 50; // Less than this is not worth a meal.
@@ -32,89 +30,42 @@ const MIN_KCAL = 50; // Less than this is not worth a meal.
 type Props = {
   open: boolean;
   onClose: () => void;
+  data: AppData;
+  foods: FoodIndex;
   date: string;
   /** Target of the day minus what was eaten. */
   left: Macros;
-  mealName: (meal: MealSlot) => string;
 };
 
 /** What to eat for the calories that are left, out of the stock at home. */
 export function SuggestDialog({ open, onClose, ...props }: Props) {
   const t = useTranslations("suggest");
-  const td = useTranslations("diary");
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        closeLabel={td("close")}
-        placement="top"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">{t("title")}</DialogTitle>
-          <DialogDescription>{t("hint")}</DialogDescription>
-        </DialogHeader>
-        <Suggestions onClose={onClose} {...props} />
-      </DialogContent>
-    </Dialog>
+    <AppDialog open={open} onClose={onClose} title={t("title")} hint={t("hint")} placement="top" noFocus>
+      <Suggestions onClose={onClose} {...props} />
+    </AppDialog>
   );
 }
 
-/** Grams of the dish the stock is enough for. 0 = an ingredient is missing. */
-function dishGrams(recipe: Recipe, grams: number, pantry: PantryItem[], foods: FoodIndex): number {
-  const plans = planIngredients(recipe, grams, grams, pantry, foods);
-  if (plans.length < new Set(recipe.items.map((i) => i.foodId)).size) return 0;
-  // Two ingredients may come from one stock item, such as dry and cooked rice.
-  const needed = new Map<PantryItem, number>();
-  for (const p of plans) needed.set(p.item, (needed.get(p.item) ?? 0) + p.grams);
-  return grams * Math.min(...[...needed].map(([item, need]) => item.gramsLeft / need));
-}
-
-function useStockForSuggestions(data: AppData | null, foods: FoodIndex, choices: Record<string, boolean>) {
-  const today = toDateKey(new Date());
-  return useMemo(() => {
-    const pantry = data ? freeStock(data) : [];
-    // Dates are taken from the whole stock: what is set aside does not change them.
-    const days = new Map((data?.pantry ?? []).map((i) => [i.foodId, daysToExpiry(i, today)]));
-    const isExpired = (foodId: string) => (days.get(foodId) ?? 0) < 0;
-    const isUrgent = (foodId: string) => !isExpired(foodId) && (days.get(foodId) ?? Infinity) <= SOON_DAYS;
-    const inStock = pantry.flatMap((item) => {
-      const food = foods.get(item.foodId);
-      return food && item.gramsLeft > 0
-        ? [{ food, gramsLeft: item.gramsLeft, urgent: isUrgent(food.id), expired: isExpired(food.id) }]
-        : [];
-    });
-    const recipes = (data?.recipes ?? []).flatMap((recipe) => {
-      const { per100, servingGrams, grams, missing } = recipeFacts(recipe, foods);
-      // A cooked dish is among the foods.
-      const gramsMax = missing > 0 || cookedItem(recipe.id, pantry, foods) ? 0 : dishGrams(recipe, grams, pantry, foods);
-      const ids = recipe.items.map((i) => i.foodId);
-      return gramsMax > 0 && !ids.some(isExpired)
-        ? [{ recipe, per100, servingGrams, gramsMax, urgent: ids.some(isUrgent) }]
-        : [];
-    });
-    return {
-      inStock,
-      recipes,
-      used: inStock.filter(({ food, expired }) => choices[food.id] ?? !(expired || isIngredient(food))),
-    };
-  }, [data, foods, choices, today]);
-}
-
-function Suggestions({ onClose, date, left, mealName }: Omit<Props, "open">) {
+function Suggestions({ onClose, data, foods, date, left }: Omit<Props, "open">) {
   const t = useTranslations("suggest");
-  const tf = useTranslations("food");
   const te = useTranslations("expiry");
   const line = useMacroLine();
-  const data = useAppData();
-  const foods = useFoodIndex(data);
+  const amount = usePartAmount();
   const [choices, choose] = useSuggestChoices();
-  const { inStock, recipes, used } = useStockForSuggestions(data, foods, choices);
+  // It may be for a day that is over, but the stock is as it is today.
+  const context = useDayContext(data, foods, useToday(), choices);
+  const { inStock, input } = useMemo(
+    () => ({ inStock: selectable(context).filter((f) => f.home), input: sources(context, freeStock(data), false) }),
+    [context, data],
+  );
 
-  const meals = data?.meals ?? [];
-  const eatenIn = new Set(data?.entries.filter((e) => e.date === date).map((e) => e.mealId));
-  const free = meals.filter((m) => !eatenIn.has(m.id));
-  const [mealId, setMealId] = useState(() => (free[0] ?? meals.at(-1))?.id ?? "");
-  const [mealsLeft, setMealsLeft] = useState(() => Math.max(free.length, 1));
+  const { meals } = data;
+  const [mealId, setMealId] = useState(() => firstFreeMeal(data, date));
+  const [mealsLeft, setMealsLeft] = useState(() => {
+    const used = new Set(data.entries.filter((e) => e.date === date).map((e) => e.mealId));
+    return Math.max(meals.filter((m) => !used.has(m.id)).length, 1);
+  });
   const [shown, setShown] = useState(PAGE);
 
   const { kcal, protein, fat, carbs } = left;
@@ -124,17 +75,13 @@ function Suggestions({ onClose, date, left, mealName }: Omit<Props, "open">) {
   }, [kcal, protein, fat, carbs, mealsLeft]);
 
   const enough = target.kcal >= MIN_KCAL;
-  const suggestions = useMemo(
-    () => (enough ? suggestMeals({ target, foods: used, recipes }) : []),
-    [enough, target, used, recipes],
-  );
-
-  if (!data) return null;
+  const suggestions = useMemo(() => (enough ? suggestMeals({ target, ...input }) : []), [enough, target, input]);
 
   function save(suggestion: Suggestion) {
-    for (const part of suggestion.parts) {
-      addDish({ ...part, date, mealId, name: (part.recipe ?? part.food)!.name }, foods);
-    }
+    addDishes(
+      suggestion.parts.map((part) => ({ ...part, date, mealId, name: (part.recipe ?? part.food)!.name })),
+      foods,
+    );
     onClose();
   }
 
@@ -157,13 +104,7 @@ function Suggestions({ onClose, date, left, mealName }: Omit<Props, "open">) {
       <div className="grid grid-cols-2 items-end gap-3">
         <div className="grid gap-2">
           <Label htmlFor="suggest-meal">{t("meal")}</Label>
-          <NativeSelect id="suggest-meal" value={mealId} onChange={(e) => setMealId(e.target.value)}>
-            {meals.map((m) => (
-              <option key={m.id} value={m.id}>
-                {mealName(m)}
-              </option>
-            ))}
-          </NativeSelect>
+          <MealSelect id="suggest-meal" value={mealId} meals={meals} onChange={setMealId} />
         </div>
         <div className="grid gap-2">
           <span className="text-sm leading-none font-medium">{t("mealsLeft")}</span>
@@ -211,17 +152,12 @@ function Suggestions({ onClose, date, left, mealName }: Omit<Props, "open">) {
           <li key={s.key} className="grid gap-2 rounded-lg border p-3">
             {s.urgent && <p className="text-xs font-medium">{te("eatFirst")}</p>}
             <ul className="text-sm">
-              {s.parts.map(({ food, recipe, grams }) => (
-                <li key={(food ?? recipe)!.id} className="flex justify-between gap-3">
+              {s.parts.map((part) => (
+                <li key={partId(part)} className="flex justify-between gap-3">
                   <span className="min-w-0 break-words">
-                    {(food ?? recipe)!.name}
-                    {food?.state && <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>}
+                    <FoodName name={(part.food ?? part.recipe)!.name} state={part.food?.state} />
                   </span>
-                  <span className="shrink-0 tabular-nums">
-                    {food?.pieceGrams && !isDish(food) && grams % food.pieceGrams === 0
-                      ? t("pieces", { n: grams / food.pieceGrams, grams })
-                      : t("grams", { grams })}
-                  </span>
+                  <span className="shrink-0 tabular-nums">{amount(part)}</span>
                 </li>
               ))}
             </ul>
@@ -243,21 +179,18 @@ function Suggestions({ onClose, date, left, mealName }: Omit<Props, "open">) {
       <details>
         <summary className="cursor-pointer text-sm font-medium">{t("choose")}</summary>
         <div className="mt-2 flex flex-wrap gap-2">
-          {inStock.map(({ food }) => {
-            const on = used.some((u) => u.food.id === food.id);
-            return (
-              <Button
-                key={food.id}
-                size="sm"
-                variant={on ? "default" : "outline"}
-                aria-pressed={on}
-                className="h-auto min-h-8 text-left whitespace-normal"
-                onClick={() => choose(food.id, !on)}
-              >
-                {food.name}
-              </Button>
-            );
-          })}
+          {inStock.map(({ food, on }) => (
+            <Button
+              key={food.id}
+              size="sm"
+              variant={on ? "default" : "outline"}
+              aria-pressed={on}
+              className="h-auto min-h-8 text-left whitespace-normal"
+              onClick={() => choose(food.id, !on)}
+            >
+              {food.name}
+            </Button>
+          ))}
         </div>
       </details>
     </div>

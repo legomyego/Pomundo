@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { deleteAccount } from "@/lib/account/leave";
@@ -56,11 +57,7 @@ export function DeleteAccountDialog({ userId, open, onOpenChange }: Props) {
               spellCheck={false}
             />
           </div>
-          {state === "failed" && (
-            <p role="alert" className="text-destructive text-sm">
-              {t("deleteFailed")}
-            </p>
-          )}
+          {state === "failed" && <FormError>{t("deleteFailed")}</FormError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("cancel")}

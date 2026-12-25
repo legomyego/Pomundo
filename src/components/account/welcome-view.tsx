@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SignInCard } from "@/components/account/sign-in-card";
+import { Notice } from "@/components/layout/notice";
+import { FormError } from "@/components/ui/form-error";
 import { useAppData } from "@/lib/store/store";
 import { startSync, useSyncStatus } from "@/lib/store/sync";
 
@@ -30,16 +32,8 @@ export function WelcomeView({ problem }: { problem: SignInProblem | null }) {
   return (
     <>
       <p className="text-center text-sm">{t("text")}</p>
-      {deleted && (
-        <p role="status" className="bg-muted rounded-xl px-3 py-2 text-sm">
-          {t("deleted")}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="text-destructive text-sm">
-          {t(`problems.${problem}`)}
-        </p>
-      )}
+      {deleted && <Notice>{t("deleted")}</Notice>}
+      {problem && <FormError>{t(`problems.${problem}`)}</FormError>}
       <SignInCard />
       <p className="text-muted-foreground text-center text-sm">{t("invited")}</p>
       <p className="text-center text-sm">

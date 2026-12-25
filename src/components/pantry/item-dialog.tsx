@@ -1,5 +1,6 @@
 "use client";
 
+import { AppDialog } from "@/components/layout/app-dialog";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Plus, Trash2 } from "lucide-react";
@@ -11,14 +12,15 @@ import { ServingsLeft } from "@/components/pantry/servings-left";
 import { usePrice } from "@/components/pantry/use-price";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { dishRef, isDish } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
-import { parseNumber } from "@/lib/numbers";
+import { MAX_STOCK_GRAMS } from "@/lib/max-amounts";
+import { formatInput, parseNumber } from "@/lib/numbers";
 import { pantryActions } from "@/lib/pantry/actions";
 import { priceList, servingCost } from "@/lib/pantry/cost";
 import { daysLeft, lowThreshold, pricePerGram } from "@/lib/pantry/stock";
@@ -31,19 +33,10 @@ type Props = { item: PantryItem | null; food: Food | null; onClose: () => void }
 /** One food of the stock: buy more, correct, threshold and history. */
 export function ItemDialog({ item, food, onClose }: Props) {
   const t = useTranslations("pantry");
-  const td = useTranslations("diary");
   return (
-    <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        closeLabel={td("close")}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">{food?.name ?? t("unknownFood")}</DialogTitle>
-        </DialogHeader>
-        {item && <ItemDetails item={item} food={food} onClose={onClose} />}
-      </DialogContent>
-    </Dialog>
+    <AppDialog open={item !== null} onClose={onClose} title={food?.name ?? t("unknownFood")} noFocus>
+      {item && <ItemDetails item={item} food={food} onClose={onClose} />}
+    </AppDialog>
   );
 }
 
@@ -158,7 +151,7 @@ function GramsForm({ id, label, min, initial = "", onSave }: GramsFormProps) {
       onSubmit={(e) => {
         e.preventDefault();
         const grams = parseNumber(value);
-        if (grams === null || !(grams >= min && grams <= 1_000_000)) {
+        if (grams === null || !(grams >= min && grams <= MAX_STOCK_GRAMS)) {
           setInvalid(true);
           return;
         }
@@ -222,7 +215,7 @@ function Threshold({ item }: { item: PantryItem }) {
           id="stock-threshold-grams"
           label={t("thresholdGrams")}
           min={1}
-          initial={item.lowThresholdGrams ? String(item.lowThresholdGrams).replace(".", ",") : ""}
+          initial={formatInput(item.lowThresholdGrams || null)}
           onSave={(grams) => pantryActions.setThreshold(item, grams)}
         />
       )}

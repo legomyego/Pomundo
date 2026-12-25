@@ -7,10 +7,13 @@ import { Plus, Trash2 } from "lucide-react";
 import { DeleteAccountDialog } from "@/components/account/delete-account-dialog";
 import { SignOutButton } from "@/components/account/sign-out-button";
 import { useMealName } from "@/components/diary/meal-name";
+import { Notice } from "@/components/layout/notice";
 import { GoalsCard } from "@/components/profile/goals-card";
 import { LanguageCard } from "@/components/profile/language-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import type { Locale } from "@/i18n/locales";
 import { isIosApp } from "@/lib/account/google";
@@ -59,30 +62,32 @@ export function SetupView({ userId, status }: { userId: string; status: AccountS
       </header>
 
       {step === "privacy" && (
-        <Consent userId={userId} admin={status.admin} busy={state === "busy"} onAgree={() => run(() => acceptPrivacy(userId))} />
+        <Consent
+          userId={userId}
+          admin={status.admin}
+          busy={state === "busy"}
+          onAgree={() => run(() => acceptPrivacy(userId))}
+        />
       )}
       {step === "goals" && <Goals onNext={() => setAfterConsent("meals")} />}
-      {step === "meals" && (
-        <Meals busy={state === "busy"} onBack={() => setAfterConsent("goals")} onDone={done} />
-      )}
-      {state === "failed" && (
-        <p role="alert" className="text-destructive text-sm">
-          {t("failed")}
-        </p>
-      )}
+      {step === "meals" && <Meals busy={state === "busy"} onBack={() => setAfterConsent("goals")} onDone={done} />}
+      {state === "failed" && <FormError>{t("failed")}</FormError>}
     </main>
   );
 }
 
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+function Check({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  children: ReactNode;
+}) {
   return (
     <label className="flex cursor-pointer items-start gap-3 text-sm">
-      <input
-        type="checkbox"
-        className="accent-primary mt-0.5 size-5 shrink-0"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
+      <Checkbox className="size-5" checked={checked} onCheckedChange={onChange} />
       <span>{children}</span>
     </label>
   );
@@ -205,7 +210,7 @@ function Meals({ busy, onBack, onDone }: { busy: boolean; onBack: () => void; on
           </form>
         </CardContent>
       </Card>
-      {onIphone && <p className="bg-muted rounded-xl px-3 py-2 text-sm">{t("install")}</p>}
+      {onIphone && <Notice>{t("install")}</Notice>}
       <div className="flex gap-2">
         <Button variant="outline" size="lg" onClick={onBack}>
           {t("back")}

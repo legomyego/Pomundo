@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
+import { AppDialog } from "@/components/layout/app-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { addDays, fromDateKey } from "@/lib/dates";
 import { totalsByDay } from "@/lib/diary/days";
@@ -33,19 +33,17 @@ type Props = ListProps & {
 /** Food of the days before: a dish or a whole meal is added with one tap. */
 export function FromDayDialog({ meal, onClose, ...list }: Props) {
   const t = useTranslations("fromDay");
-  const td = useTranslations("diary");
   return (
-    <Dialog open={meal !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent closeLabel={td("close")} placement="top" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">
-            {meal && t("title", { meal: list.mealName(meal) })}
-          </DialogTitle>
-          <DialogDescription>{t("hint")}</DialogDescription>
-        </DialogHeader>
-        {meal && <DayList {...list} />}
-      </DialogContent>
-    </Dialog>
+    <AppDialog
+      open={meal !== null}
+      onClose={onClose}
+      title={meal && t("title", { meal: list.mealName(meal) })}
+      hint={t("hint")}
+      placement="top"
+      noFocus
+    >
+      {meal && <DayList {...list} />}
+    </AppDialog>
   );
 }
 

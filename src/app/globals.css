@@ -30,6 +30,7 @@
   --hero-foreground: #f4faee;
   --hero-muted: #c3dbbf;
   --fruit: #f4c542;
+  --leaf: #8fc65c;
 }
 
 :root[data-theme="dark"] {
@@ -57,6 +58,7 @@
   --hero-foreground: #f0f8ea;
   --hero-muted: #b0cbae;
   --fruit: #f4c542;
+  --leaf: #8fc65c;
 }
 
 @theme inline {
@@ -81,6 +83,7 @@
   --color-hero-foreground: var(--hero-foreground);
   --color-hero-muted: var(--hero-muted);
   --color-fruit: var(--fruit);
+  --color-leaf: var(--leaf);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

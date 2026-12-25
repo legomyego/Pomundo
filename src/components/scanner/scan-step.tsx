@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ImageUp } from "lucide-react";
 import { BarcodeCamera } from "@/components/scanner/barcode-camera";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { normalizeBarcode } from "@/lib/foods/barcode";
@@ -95,11 +96,7 @@ export function ScanStep({ onCode }: { onCode: (code: string) => void }) {
         </div>
       </form>
 
-      {error && (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
     </div>
   );
 }

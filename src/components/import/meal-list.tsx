@@ -1,7 +1,9 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
+import { useMacroLine } from "@/components/diary/macro-line";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { fromDateKey } from "@/lib/dates";
 import type { PlannedMeal } from "@/lib/sheet-import/plan";
 import { cn } from "@/lib/utils";
@@ -21,6 +23,7 @@ type Props = { rows: MealRow[]; onToggle: (key: string, selected: boolean) => vo
 export function MealList({ rows, onToggle }: Props) {
   const t = useTranslations("import");
   const td = useTranslations("diary");
+  const line = useMacroLine();
   const format = useFormatter();
   const n = (v: number) => format.number(v, { maximumFractionDigits: 0 });
 
@@ -37,25 +40,12 @@ export function MealList({ rows, onToggle }: Props) {
           {rows.map(({ planned: { meal, parts, reason }, slotName, selected, imported, dayKcal }) => (
             <li key={meal.key}>
               <label className={cn("flex items-start gap-3 py-3", imported && "opacity-60")}>
-                <input
-                  type="checkbox"
-                  className="accent-primary mt-0.5 size-4 shrink-0"
-                  checked={selected}
-                  disabled={imported}
-                  onChange={(e) => onToggle(meal.key, e.target.checked)}
-                />
+                <Checkbox checked={selected} disabled={imported} onCheckedChange={(on) => onToggle(meal.key, on)} />
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="block font-medium">
                     {format.dateTime(fromDateKey(meal.date), { day: "numeric", month: "long" })} · {slotName}
                   </span>
-                  <span className="block tabular-nums">
-                    {td("mealTotal", {
-                      kcal: n(meal.total.kcal),
-                      protein: n(meal.total.protein),
-                      fat: n(meal.total.fat),
-                      carbs: n(meal.total.carbs),
-                    })}
-                  </span>
+                  <span className="block tabular-nums">{line(meal.total)}</span>
                   <span className="text-muted-foreground block break-words">
                     {parts
                       ? parts.map((p) => `${p.food.name} ${n(p.grams)} ${td("grams")}`).join(", ")

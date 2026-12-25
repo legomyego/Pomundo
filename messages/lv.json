@@ -19,7 +19,6 @@
     "eaten": "Apēsts",
     "left": "Atlicis",
     "target": "Mērķis",
-    "deviation": "Starpība",
     "kcal": "kcal",
     "grams": "g",
     "protein": "Olbaltumvielas",
@@ -474,9 +473,6 @@
     "submit": "Pievienot krājumiem",
     "back": "Atpakaļ",
     "invalid": "Norādiet daudzumu un svaru, kas lielāks par nulli. Cenu var nerakstīt."
-  },
-  "placeholder": {
-    "soon": "Drīz šeit būs šī sadaļa."
   },
   "suggest": {
     "open": "Ko ēst no krājumiem",

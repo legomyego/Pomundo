@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Trash2 } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
+import { AppDialog } from "@/components/layout/app-dialog";
 import { NeedsDatabase } from "@/components/layout/needs-database";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { DiaryEntry } from "@/lib/diary/types";
 import { sumMacros } from "@/lib/nutrition";
@@ -31,25 +31,21 @@ type Props = {
 
 export function TemplatesDialog({ data, place, onAdd, onClose }: Props) {
   const t = useTranslations("templates");
-  const td = useTranslations("diary");
   return (
-    <Dialog open={place !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        closeLabel={td("close")}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">{place?.title}</DialogTitle>
-          <DialogDescription>{t(place?.kind === "day" ? "hintDay" : "hintMeal")}</DialogDescription>
-        </DialogHeader>
-        {place &&
-          (canExtend(data) ? (
-            <Templates data={data} place={place} onAdd={onAdd} />
-          ) : (
-            <NeedsDatabase known={data.extended !== null} />
-          ))}
-      </DialogContent>
-    </Dialog>
+    <AppDialog
+      open={place !== null}
+      onClose={onClose}
+      title={place?.title}
+      hint={t(place?.kind === "day" ? "hintDay" : "hintMeal")}
+      noFocus
+    >
+      {place &&
+        (canExtend(data) ? (
+          <Templates data={data} place={place} onAdd={onAdd} />
+        ) : (
+          <NeedsDatabase known={data.extended !== null} />
+        ))}
+    </AppDialog>
   );
 }
 

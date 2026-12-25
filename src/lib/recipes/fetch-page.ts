@@ -39,7 +39,7 @@ for (const [net, bits] of [
   wrapped6.addSubnet(net, bits, "ipv6");
 }
 
-export function isPublicAddress(address: string): boolean {
+function isPublicAddress(address: string): boolean {
   const kind = isIP(address);
   if (kind === 4) return !closed.check(address, "ipv4");
   return kind === 6 && open6.check(address, "ipv6") && !wrapped6.check(address, "ipv6");
@@ -118,7 +118,7 @@ async function readBody(response: IncomingMessage): Promise<Buffer> {
 }
 
 /** Older Russian sites are in windows-1251 and say so in the header or in the page. */
-export function decodePage(body: Buffer, contentType: string): string {
+function decodePage(body: Buffer, contentType: string): string {
   const inPage = /<meta[^>]+charset\s*=\s*["']?\s*([\w-]+)/i.exec(body.subarray(0, 4096).toString("latin1"));
   const charset = /charset\s*=\s*"?([\w-]+)/i.exec(contentType)?.[1] ?? inPage?.[1] ?? "utf-8";
   try {

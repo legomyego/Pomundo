@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { CookingPot, Plus, ScanBarcode } from "lucide-react";
+import { Loading } from "@/components/layout/loading";
 import { ExpiryNote } from "@/components/pantry/best-before";
 import { AbsentFoods } from "@/components/pantry/absent-foods";
 import { CookDialog } from "@/components/pantry/cook-dialog";
@@ -17,18 +18,18 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { isDish } from "@/lib/foods/kinds";
-import { toDateKey } from "@/lib/dates";
 import { daysToExpiry, SOON_DAYS } from "@/lib/pantry/expiry";
 import { reservedGrams } from "@/lib/pantry/reserve";
 import { isLow, isRemoved } from "@/lib/pantry/stock";
 import type { PantryItem } from "@/lib/pantry/types";
 import { useAppData } from "@/lib/store/store";
+import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
 export function PantryView() {
+  const today = useToday();
   const t = useTranslations("pantry");
   const tc = useTranslations("cooking");
-  const td = useTranslations("diary");
   const tf = useTranslations("food");
   const data = useAppData();
   const foods = useFoodIndex(data);
@@ -36,10 +37,9 @@ export function PantryView() {
   const [cooking, setCooking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{td("loading")}</p>;
+  if (!data) return <Loading />;
 
   const name = (foodId: string) => foods.get(foodId)?.name ?? t("unknownFood");
-  const today = toDateKey(new Date());
   /** What has to be eaten soon comes first, the most urgent on top. */
   const urgency = (item: PantryItem) => {
     const days = daysToExpiry(item, today);

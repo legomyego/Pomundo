@@ -1,7 +1,7 @@
 "use client";
 
 import { newId } from "@/lib/ids";
-import { change, getData, resolveId } from "@/lib/store/store";
+import { batch, change, getData, resolveId } from "@/lib/store/store";
 import type { ShoppingItem } from "./types";
 
 export const shoppingActions = {
@@ -18,10 +18,14 @@ export const shoppingActions = {
   },
 
   /** Missing for one more dish: what the list already has for the other dishes stays. */
-  addMissing(foodId: string, grams: number): void {
-    const id = resolveId(foodId);
-    const existing = getData().shopping.find((s) => s.foodId === id && !s.done);
-    shoppingActions.addFood(id, (existing?.grams ?? 0) + grams);
+  addMissing(missing: { foodId: string; grams: number }[]): void {
+    batch(() => {
+      for (const { foodId, grams } of missing) {
+        const id = resolveId(foodId);
+        const existing = getData().shopping.find((s) => s.foodId === id && !s.done);
+        shoppingActions.addFood(id, (existing?.grams ?? 0) + grams);
+      }
+    });
   },
 
   setDone(item: ShoppingItem, done: boolean): void {

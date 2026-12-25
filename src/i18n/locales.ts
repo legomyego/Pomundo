@@ -2,7 +2,7 @@
 export const LOCALES = { ru: "Русский", lv: "Latviešu", en: "English" } as const;
 export type Locale = keyof typeof LOCALES;
 
-export const DEFAULT_LOCALE: Locale = "ru";
+const DEFAULT_LOCALE: Locale = "ru";
 export const LOCALE_COOKIE = "NEXT_LOCALE";
 
 export function toLocale(value: string | undefined): Locale {

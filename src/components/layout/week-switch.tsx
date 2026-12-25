@@ -1,9 +1,9 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { addDays, fromDateKey, mondayOf, toDateKey } from "@/lib/dates";
+import { Stepper } from "@/components/layout/stepper";
+import { addDays, fromDateKey, mondayOf } from "@/lib/dates";
+import { useToday } from "@/lib/use-today";
 
 type Props = { monday: string; onChange: (monday: string) => void };
 
@@ -11,21 +11,21 @@ type Props = { monday: string; onChange: (monday: string) => void };
 export function WeekSwitch({ monday, onChange }: Props) {
   const t = useTranslations("sections");
   const format = useFormatter();
-  const current = mondayOf(toDateKey(new Date()));
+  const current = mondayOf(useToday());
   return (
-    <div className="flex items-center justify-between">
-      <Button variant="ghost" size="icon" aria-label={t("prevWeek")} onClick={() => onChange(addDays(monday, -7))}>
-        <ChevronLeft />
-      </Button>
+    <Stepper
+      back={{ label: t("prevWeek"), onClick: () => onChange(addDays(monday, -7)) }}
+      forward={{ label: t("nextWeek"), onClick: () => onChange(addDays(monday, 7)) }}
+    >
       <button type="button" className="text-center" onClick={() => onChange(current)}>
         <span className="block font-medium">
-          {format.dateTimeRange(fromDateKey(monday), fromDateKey(addDays(monday, 6)), { day: "numeric", month: "long" })}
+          {format.dateTimeRange(fromDateKey(monday), fromDateKey(addDays(monday, 6)), {
+            day: "numeric",
+            month: "long",
+          })}
         </span>
         {monday === current && <span className="text-muted-foreground block text-xs">{t("thisWeek")}</span>}
       </button>
-      <Button variant="ghost" size="icon" aria-label={t("nextWeek")} onClick={() => onChange(addDays(monday, 7))}>
-        <ChevronRight />
-      </Button>
-    </div>
+    </Stepper>
   );
 }

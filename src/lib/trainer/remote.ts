@@ -2,7 +2,7 @@
 
 import { callDatabase } from "@/lib/household/actions";
 import type { Macros } from "@/lib/nutrition";
-import { PLAN_COLUMNS, rowToPlanItem, type PlanRow } from "@/lib/store/remote";
+import { PLAN_COLUMNS, rowToPlanItem, type PlanRow } from "@/lib/store/rows";
 import { createClient } from "@/lib/supabase/client";
 import type { Client, PlanItem } from "./types";
 

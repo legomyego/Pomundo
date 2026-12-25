@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { House, ShoppingCart } from "lucide-react";
+import { FoodName } from "@/components/diary/food-name";
 import { useMacroLine } from "@/components/diary/macro-line";
+import { AppDialog } from "@/components/layout/app-dialog";
 import { useMissingLine, usePartAmount } from "@/components/suggest/amounts";
 import { DayDraft } from "@/components/suggest/day-draft";
 import { useDayContext } from "@/components/suggest/use-day-context";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import type { MealSlot } from "@/lib/diary/types";
@@ -37,27 +38,15 @@ type Props = {
 /** All the meals that are left for the day at once, from the stock and from what can be bought. */
 export function DayDialog({ open, onClose, ...props }: Props) {
   const t = useTranslations("restDay");
-  const td = useTranslations("diary");
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        closeLabel={td("close")}
-        placement="top"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">{t("title")}</DialogTitle>
-          <DialogDescription>{t("hint")}</DialogDescription>
-        </DialogHeader>
-        <Planner onClose={onClose} {...props} />
-      </DialogContent>
-    </Dialog>
+    <AppDialog open={open} onClose={onClose} title={t("title")} hint={t("hint")} placement="top" noFocus>
+      <Planner onClose={onClose} {...props} />
+    </AppDialog>
   );
 }
 
 function Planner({ onClose, data, foods, date, target, mealName, onPlanned }: Omit<Props, "open">) {
   const t = useTranslations("restDay");
-  const tf = useTranslations("food");
   const line = useMacroLine();
   const amount = usePartAmount();
   const missingLine = useMissingLine(foods);
@@ -74,7 +63,8 @@ function Planner({ onClose, data, foods, date, target, mealName, onPlanned }: Om
   const slots = useMemo(() => data.meals.filter((m) => mealIds.includes(m.id)), [data.meals, mealIds]);
   const enough = left.kcal >= MIN_KCAL;
   const days = useMemo(() => (enough ? suggestDay(context, slots, left) : []), [enough, context, slots, left]);
-  const nameOf = (id: string) => mealName(data.meals.find((m) => m.id === id) ?? { key: null, name: null } as MealSlot);
+  const nameOf = (id: string) =>
+    mealName(data.meals.find((m) => m.id === id) ?? ({ key: null, name: null } as MealSlot));
 
   if (draft) {
     return (
@@ -154,10 +144,7 @@ function Planner({ onClose, data, foods, date, target, mealName, onPlanned }: Om
                   {meal.parts.map((part) => (
                     <li key={partId(part)} className="flex justify-between gap-3">
                       <span className="min-w-0 break-words">
-                        {(part.recipe ?? part.food)!.name}
-                        {part.food?.state && (
-                          <span className="text-muted-foreground"> · {tf(`stateWeight.${part.food.state}`)}</span>
-                        )}
+                        <FoodName name={(part.recipe ?? part.food)!.name} state={part.food?.state} />
                       </span>
                       <span className="text-muted-foreground shrink-0 tabular-nums">{amount(part)}</span>
                     </li>

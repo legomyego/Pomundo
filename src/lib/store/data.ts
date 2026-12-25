@@ -152,66 +152,53 @@ function withoutRecipe(entry: DiaryEntry): DiaryEntry {
   return rest;
 }
 
+/** Kinds whose rows are simply added, replaced and removed. */
+const LISTS = {
+  food: "foods",
+  recipe: "recipes",
+  entry: "entries",
+  shopping: "shopping",
+  reservation: "reservations",
+  weight: "weights",
+  template: "templates",
+  planned: "planned",
+  water: "water",
+  measurement: "measurements",
+} as const satisfies Partial<Record<ChangeKind, keyof Snapshot>>;
+
+type ListKind = keyof typeof LISTS;
+const isListKind = (kind: ChangeKind): kind is ListKind => kind in LISTS;
+
+function applyDeletion<T extends Snapshot>(data: T, { kind, id }: Extract<Change, { op: "delete" }>): T {
+  if (kind === "meal") {
+    // The database deletes the entries and the plans of a deleted meal too.
+    return {
+      ...data,
+      meals: without(data.meals, id),
+      entries: data.entries.filter((e) => e.mealId !== id),
+      planned: data.planned.filter((p) => p.mealId !== id),
+    };
+  }
+  const list = LISTS[kind];
+  const rest = { ...data, [list]: without<{ id: string }>(data[list], id) };
+  if (kind !== "recipe") return rest;
+  // The database keeps the diary entries of a deleted recipe too, with their КБЖУ.
+  return {
+    ...rest,
+    entries: data.entries.map((e) => (e.recipeId === id ? withoutRecipe(e) : e)),
+    planned: data.planned.map((p) => (p.recipeId === id ? { ...p, recipeId: null } : p)),
+  };
+}
+
 export function applyChange<T extends Snapshot>(data: T, change: Change): T {
-  if (change.op === "delete") {
-    switch (change.kind) {
-      case "entry":
-        return { ...data, entries: without(data.entries, change.id) };
-      case "shopping":
-        return { ...data, shopping: without(data.shopping, change.id) };
-      case "reservation":
-        return { ...data, reservations: without(data.reservations, change.id) };
-      case "recipe":
-        // The database keeps the diary entries of a deleted recipe too, with their КБЖУ.
-        return {
-          ...data,
-          recipes: without(data.recipes, change.id),
-          entries: data.entries.map((e) => (e.recipeId === change.id ? withoutRecipe(e) : e)),
-          planned: data.planned.map((p) => (p.recipeId === change.id ? { ...p, recipeId: null } : p)),
-        };
-      case "meal":
-        // The database deletes the entries and the plans of a deleted meal too.
-        return {
-          ...data,
-          meals: without(data.meals, change.id),
-          entries: data.entries.filter((e) => e.mealId !== change.id),
-          planned: data.planned.filter((p) => p.mealId !== change.id),
-        };
-      case "weight":
-        return { ...data, weights: without(data.weights, change.id) };
-      case "template":
-        return { ...data, templates: without(data.templates, change.id) };
-      case "planned":
-        return { ...data, planned: without(data.planned, change.id) };
-      case "water":
-        return { ...data, water: without(data.water, change.id) };
-      case "measurement":
-        return { ...data, measurements: without(data.measurements, change.id) };
-    }
+  if (change.op === "delete") return applyDeletion(data, change);
+  if (isListKind(change.kind)) {
+    const list = LISTS[change.kind];
+    return { ...data, [list]: put<{ id: string }>(data[list], change.value) };
   }
   switch (change.kind) {
     case "meal":
       return { ...data, meals: put(data.meals, change.value).sort((a, b) => a.position - b.position) };
-    case "food":
-      return { ...data, foods: put(data.foods, change.value) };
-    case "recipe":
-      return { ...data, recipes: put(data.recipes, change.value) };
-    case "entry":
-      return { ...data, entries: put(data.entries, change.value) };
-    case "shopping":
-      return { ...data, shopping: put(data.shopping, change.value) };
-    case "reservation":
-      return { ...data, reservations: put(data.reservations, change.value) };
-    case "weight":
-      return { ...data, weights: put(data.weights, change.value) };
-    case "template":
-      return { ...data, templates: put(data.templates, change.value) };
-    case "planned":
-      return { ...data, planned: put(data.planned, change.value) };
-    case "water":
-      return { ...data, water: put(data.water, change.value) };
-    case "measurement":
-      return { ...data, measurements: put(data.measurements, change.value) };
     case "planItem": {
       const { id, eaten } = change.value;
       return { ...data, plan: data.plan.map((i) => (i.id === id ? { ...i, eaten } : i)) };

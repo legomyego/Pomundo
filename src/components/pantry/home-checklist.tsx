@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { readGrams, showGrams } from "@/components/pantry/home-stock";
+import { FoodName } from "@/components/diary/food-name";
+import { readGrams } from "@/components/pantry/home-stock";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import type { FoodIndex } from "@/lib/foods/all-foods";
+import { formatInput } from "@/lib/numbers";
 import { pantryActions } from "@/lib/pantry/actions";
 import type { HomeRow } from "@/lib/pantry/at-home";
 
@@ -23,14 +27,11 @@ type Props = {
 /** One question for many foods: which of them are at home, and how much. */
 export function HomeChecklist({ rows, initial = false, foods, backLabel, onBack, submitLabel, onDone }: Props) {
   const t = useTranslations("home");
-  const tf = useTranslations("food");
-  const [checked, setChecked] = useState<ReadonlySet<string>>(
-    () => new Set(initial ? rows.map((r) => r.food.id) : []),
-  );
+  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set(initial ? rows.map((r) => r.food.id) : []));
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [invalid, setInvalid] = useState(false);
 
-  const text = ({ food, grams }: HomeRow) => typed[food.id] ?? showGrams(grams);
+  const text = ({ food, grams }: HomeRow) => typed[food.id] ?? formatInput(grams);
   const all = rows.every((r) => checked.has(r.food.id));
 
   function toggle(id: string, on: boolean) {
@@ -42,9 +43,7 @@ export function HomeChecklist({ rows, initial = false, foods, backLabel, onBack,
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const found = rows
-      .filter((r) => checked.has(r.food.id))
-      .map((r) => ({ food: r.food, grams: readGrams(text(r)) }));
+    const found = rows.filter((r) => checked.has(r.food.id)).map((r) => ({ food: r.food, grams: readGrams(text(r)) }));
     const ready = found.flatMap(({ food, grams }) => (grams === null ? [] : [{ food, grams }]));
     if (ready.length < found.length) {
       setInvalid(true);
@@ -72,15 +71,9 @@ export function HomeChecklist({ rows, initial = false, foods, backLabel, onBack,
           return (
             <li key={food.id} className="flex min-h-14 items-center gap-3 py-2">
               <label className="flex min-w-0 flex-1 items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-primary mt-0.5 size-4 shrink-0"
-                  checked={on}
-                  onChange={(e) => toggle(food.id, e.target.checked)}
-                />
+                <Checkbox checked={on} onCheckedChange={(on) => toggle(food.id, on)} />
                 <span className="min-w-0 break-words">
-                  {food.name}
-                  {food.state && <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>}
+                  <FoodName name={food.name} state={food.state} />
                 </span>
               </label>
               {on && (
@@ -101,11 +94,7 @@ export function HomeChecklist({ rows, initial = false, foods, backLabel, onBack,
           );
         })}
       </ul>
-      {invalid && (
-        <p className="text-destructive text-sm" role="alert">
-          {t("invalid")}
-        </p>
-      )}
+      {invalid && <FormError>{t("invalid")}</FormError>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="flex-1" onClick={onBack}>
           {backLabel}

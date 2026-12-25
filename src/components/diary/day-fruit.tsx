@@ -27,7 +27,7 @@ export function DayFruit({ share, label }: { share: number; label: string }) {
         strokeWidth="4"
         strokeLinecap="round"
       />
-      <path d="M66 15c9-13 24-14 35-9-8 13-22 16-35 9z" fill="#8fc65c" />
+      <path d="M66 15c9-13 24-14 35-9-8 13-22 16-35 9z" className="fill-leaf" />
     </svg>
   );
 }

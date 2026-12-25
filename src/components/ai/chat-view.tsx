@@ -16,6 +16,7 @@ import { resolveProposal, splitAnswer } from "@/lib/ai/proposal";
 import { MAX_QUESTION_CHARS, type AiStatus } from "@/lib/ai/types";
 import { useDraft } from "@/lib/drafts";
 import { useFoodIndex, useOtherFoods } from "@/lib/foods/all-foods";
+import { useStateWords } from "@/lib/foods/use-state-words";
 import { newId } from "@/lib/ids";
 import type { AppData } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
@@ -50,7 +51,7 @@ export function ChatView() {
 
 function Chat({ data, status }: { data: AppData; status: AiStatus }) {
   const t = useTranslations("ai");
-  const tf = useTranslations("food");
+  const stateWords = useStateWords();
   const mealName = useMealName();
   const problemText = useAiProblem();
   const foods = useFoodIndex(data);
@@ -89,7 +90,6 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
       return;
     }
     const { text: reply, raw } = splitAnswer(answer.result);
-    const stateWords = { raw: tf("stateWords.raw"), dry: tf("stateWords.dry"), cooked: tf("stateWords.cooked") };
     const proposal = resolveProposal(raw, context, data, foods, catalog, stateWords);
     update((all) => [...all, { id: newId(), question, answer: reply, proposal, addedIds: null }]);
   }
@@ -142,7 +142,6 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
                 addedIds={e.addedIds}
                 data={data}
                 foods={foods}
-                mealName={mealName}
                 onChange={(addedIds) => update((all) => all.map((x) => (x.id === e.id ? { ...x, addedIds } : x)))}
               />
             )}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { startGoogle } from "@/lib/account/google";
@@ -65,11 +66,7 @@ export function JoinView() {
               />
               <p className="text-muted-foreground text-xs">{t("emailHint")}</p>
             </div>
-            {problem && (
-              <p role="alert" className="text-destructive text-sm">
-                {t(`problems.${problem}`)}
-              </p>
-            )}
+            {problem && <FormError>{t(`problems.${problem}`)}</FormError>}
             <Button type="submit" size="lg" className="w-full" disabled={busy}>
               {t("next")}
             </Button>

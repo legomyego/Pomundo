@@ -4,12 +4,10 @@ import { useMemo } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { dayExtras, EXTRAS, FIBER_MIN_GRAMS, freeSugarLimit, SALT_MAX_GRAMS } from "@/lib/diary/extras";
 import type { DiaryEntry } from "@/lib/diary/types";
+import { GOOD_COVERAGE } from "@/lib/diary/week";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import type { AppData } from "@/lib/store/data";
 import { cn } from "@/lib/utils";
-
-/** Below this the sum misses too much of the day to be shown without a warning. */
-const GOOD_COVERAGE = 0.9;
 
 type Props = { data: AppData; entries: DiaryEntry[]; targetKcal: number };
 

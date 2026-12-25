@@ -1,10 +1,11 @@
 "use client";
 
+import { AppDialog } from "@/components/layout/app-dialog";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { FoodForm } from "@/components/scanner/food-form";
 import { SearchStep } from "@/components/search/search-step";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogDescription } from "@/components/ui/dialog";
 import { useCatalog } from "@/lib/foods/catalog";
 import { saveFood } from "@/lib/foods/local-store";
 import { emptyDraft, type Food, type FoodDraft } from "@/lib/foods/types";
@@ -23,27 +24,24 @@ type Props = {
 
 export function FoodPicker({ request, onClose, onPick }: Props) {
   const t = useTranslations("import");
-  const td = useTranslations("diary");
 
   return (
-    <Dialog open={request !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent closeLabel={td("close")} placement="top">
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">
-            {request && t("pickTitle", { name: request.product.name })}
-          </DialogTitle>
-        </DialogHeader>
-        {request && (
-          <PickFlow
-            request={request}
-            onPick={(food) => {
-              onPick(request.product, food);
-              onClose();
-            }}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <AppDialog
+      open={request !== null}
+      onClose={onClose}
+      title={request && t("pickTitle", { name: request.product.name })}
+      placement="top"
+    >
+      {request && (
+        <PickFlow
+          request={request}
+          onPick={(food) => {
+            onPick(request.product, food);
+            onClose();
+          }}
+        />
+      )}
+    </AppDialog>
   );
 }
 

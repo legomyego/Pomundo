@@ -16,6 +16,7 @@ import type { MealSlot } from "@/lib/diary/types";
 import { removeDraft, useDraft } from "@/lib/drafts";
 import { useCatalog } from "@/lib/foods/catalog";
 import type { Food } from "@/lib/foods/types";
+import { useStateWords } from "@/lib/foods/use-state-words";
 import { parseNumber } from "@/lib/numbers";
 import { sumMacros } from "@/lib/nutrition";
 import { parseComposition, type Unit } from "@/lib/sheet-import/composition";
@@ -153,7 +154,7 @@ type ReviewProps = {
 
 function Review({ data, sheet, onReset, onAdd }: ReviewProps) {
   const t = useTranslations("import");
-  const tf = useTranslations("food");
+  const stateWords = useStateWords();
   const catalog = useCatalog();
   const syncStatus = useSyncStatus();
   /** What the user decided; the rest is matched by name. */
@@ -164,9 +165,8 @@ function Review({ data, sheet, onReset, onAdd }: ReviewProps) {
   const [picking, setPicking] = useState<PickRequest | null>(null);
 
   const meals = useMemo(() => {
-    const stateWords = { raw: tf("stateWords.raw"), dry: tf("stateWords.dry"), cooked: tf("stateWords.cooked") };
     return sheet.meals.map((m) => ({ ...m, ingredients: parseComposition(m.composition, stateWords) }));
-  }, [sheet, tf]);
+  }, [stateWords, sheet]);
   const products = useMemo(() => listProducts(meals), [meals]);
   const foods = useMemo(() => indexFoods(data.foods, catalog), [data.foods, catalog]);
   const matches = useMemo(

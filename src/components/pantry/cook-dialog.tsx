@@ -3,36 +3,28 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMacroLine } from "@/components/diary/macro-line";
+import { AppDialog } from "@/components/layout/app-dialog";
 import { usePrice } from "@/components/pantry/use-price";
+import { RecipeSelect } from "@/components/recipes/recipe-select";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/select";
 import { addDays, toDateKey } from "@/lib/dates";
 import type { FoodIndex } from "@/lib/foods/all-foods";
-import { isWater } from "@/lib/foods/kinds";
-import { parseNumber, round2 } from "@/lib/numbers";
+import { MAX_DISH_GRAMS, MAX_SERVINGS } from "@/lib/max-amounts";
+import { formatInput, parseNumber, round2 } from "@/lib/numbers";
 import { macrosForGrams } from "@/lib/nutrition";
 import { cook, cookedNutrients, MAX_KCAL } from "@/lib/pantry/cook";
 import { priceList, servingCost } from "@/lib/pantry/cost";
-import { planStock, recipeNeeds } from "@/lib/pantry/stock";
+import { dishLines } from "@/lib/pantry/dish-lines";
 import { recipeFacts } from "@/lib/recipes/calc";
+import { byName } from "@/lib/recipes/find";
 import { canExtend, type AppData } from "@/lib/store/data";
 
-const MAX_SERVINGS = 100;
-const MAX_GRAMS = 100_000;
 /** Cooked food keeps for 3–4 days in the fridge, see README. */
 const FRIDGE_DAYS = 3;
-
-const show = (v: number) => String(round2(v)).replace(".", ",");
 
 type Props = {
   open: boolean;
@@ -46,20 +38,10 @@ type Props = {
 /** A dish was cooked for several days: its products leave the stock and the servings go in. */
 export function CookDialog({ open, onClose, ...props }: Props) {
   const t = useTranslations("cooking");
-  const td = useTranslations("diary");
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        closeLabel={td("close")}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-tight">{t("title")}</DialogTitle>
-          <DialogDescription>{t("hint")}</DialogDescription>
-        </DialogHeader>
-        <CookForm onClose={onClose} {...props} />
-      </DialogContent>
-    </Dialog>
+    <AppDialog open={open} onClose={onClose} title={t("title")} hint={t("hint")} noFocus>
+      <CookForm onClose={onClose} {...props} />
+    </AppDialog>
   );
 }
 
@@ -69,10 +51,10 @@ function CookForm({ onClose, recipeId, data, foods }: Omit<Props, "open">) {
   const td = useTranslations("diary");
   const line = useMacroLine();
   const price = usePrice();
-  const recipes = [...data.recipes].sort((a, b) => a.name.localeCompare(b.name));
+  const recipes = [...data.recipes].sort(byName);
   const first = recipes.find((r) => r.id === recipeId) ?? recipes[0];
   const [id, setId] = useState(first.id);
-  const [servings, setServings] = useState(show(first.servings));
+  const [servings, setServings] = useState(formatInput(first.servings));
   /** null = as in the recipe. */
   const [weight, setWeight] = useState<string | null>(null);
   const [bestBefore, setBestBefore] = useState(() => addDays(toDateKey(new Date()), FRIDGE_DAYS));
@@ -83,24 +65,14 @@ function CookForm({ onClose, recipeId, data, foods }: Omit<Props, "open">) {
   const count = wanted > 0 && wanted <= MAX_SERVINGS ? wanted : 0;
   const expected = facts.servingGrams * count;
   const grams = weight === null ? round2(expected) : (parseNumber(weight) ?? 0);
-  const weighed = count > 0 && grams > 0 && grams <= MAX_GRAMS;
+  const weighed = count > 0 && grams > 0 && grams <= MAX_DISH_GRAMS;
   const nutrients = weighed ? cookedNutrients({ recipe, servings: count, grams }, foods) : null;
   const tooLight = nutrients !== null && nutrients.kcal > MAX_KCAL;
   const cost = servingCost(recipe, priceList(data, foods), foods);
   const dated = canExtend(data);
 
   // Somebody else's products are set aside in the same stock, but what is cooked is cooked.
-  const lines = (count > 0 && facts.grams > 0 ? recipeNeeds(recipe, facts.grams, expected) : []).map((need) => {
-    const food = foods.get(need.foodId);
-    const plan = food ? planStock(food, need.grams, data.pantry, foods) : null;
-    const needed = plan?.grams ?? need.grams;
-    return {
-      key: need.foodId,
-      name: food?.name ?? t("unknownFood"),
-      grams: needed,
-      missing: food && isWater(food) ? 0 : needed - Math.min(plan?.item.gramsLeft ?? 0, needed),
-    };
-  });
+  const lines = dishLines(recipe, count, data.pantry, foods);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -112,21 +84,16 @@ function CookForm({ onClose, recipeId, data, foods }: Omit<Props, "open">) {
     <form className="grid min-w-0 gap-4" onSubmit={handleSubmit}>
       <div className="grid gap-2">
         <Label htmlFor="cook-recipe">{t("recipe")}</Label>
-        <NativeSelect
+        <RecipeSelect
           id="cook-recipe"
+          recipes={recipes}
           value={recipe.id}
-          onChange={(e) => {
-            setId(e.target.value);
-            setServings(show(recipes.find((r) => r.id === e.target.value)!.servings));
+          onChange={(r) => {
+            setId(r.id);
+            setServings(formatInput(r.servings));
             setWeight(null);
           }}
-        >
-          {recipes.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </NativeSelect>
+        />
       </div>
 
       <div className="grid grid-cols-2 items-end gap-3">
@@ -147,7 +114,7 @@ function CookForm({ onClose, recipeId, data, foods }: Omit<Props, "open">) {
             id="cook-weight"
             inputMode="decimal"
             autoComplete="off"
-            value={weight ?? (count > 0 ? show(expected) : "")}
+            value={weight ?? (count > 0 ? formatInput(expected) : "")}
             aria-invalid={!weighed || tooLight || undefined}
             onChange={(e) => setWeight(e.target.value)}
           />
@@ -167,16 +134,8 @@ function CookForm({ onClose, recipeId, data, foods }: Omit<Props, "open">) {
           )}
         </p>
       )}
-      {tooLight && (
-        <p className="text-destructive text-sm" role="alert">
-          {t("tooLight")}
-        </p>
-      )}
-      {facts.missing > 0 && (
-        <p className="text-destructive text-sm" role="alert">
-          {tr("missing", { count: facts.missing })}
-        </p>
-      )}
+      {tooLight && <FormError>{t("tooLight")}</FormError>}
+      {facts.missing > 0 && <FormError>{tr("missing", { count: facts.missing })}</FormError>}
 
       {dated && (
         <div className="grid gap-2">
@@ -191,13 +150,13 @@ function CookForm({ onClose, recipeId, data, foods }: Omit<Props, "open">) {
           <h3 className="text-sm font-medium">{t("products")}</h3>
           <ul className="divide-y text-sm">
             {lines.map((l) => (
-              <li key={l.key} className="flex justify-between gap-3 py-1.5">
-                <span className="min-w-0 break-words">{l.name}</span>
+              <li key={l.foodId + l.name} className="flex justify-between gap-3 py-1.5">
+                <span className="min-w-0 break-words">{l.name ?? t("unknownFood")}</span>
                 <span className="shrink-0 text-right tabular-nums">
                   {t("grams", { grams: Math.round(l.grams) })}
                   {l.missing >= 1 && (
                     <span className="text-muted-foreground block text-xs">
-                      {l.grams - l.missing < 1 ? t("none") : t("missing", { grams: Math.ceil(l.missing) })}
+                      {l.taken < 1 ? t("none") : t("missing", { grams: Math.ceil(l.missing) })}
                     </span>
                   )}
                 </span>

@@ -1,18 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMacroLine } from "@/components/diary/macro-line";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isDish } from "@/lib/foods/kinds";
 import type { Food, FoodInput } from "@/lib/foods/types";
-import { parseNumber, round2 } from "@/lib/numbers";
+import { MAX_PORTION_GRAMS } from "@/lib/max-amounts";
+import { formatInput, parseNumber } from "@/lib/numbers";
 import { macrosForGrams, type Macros } from "@/lib/nutrition";
-
-const MAX_GRAMS = 10_000;
-const show = (grams: number) => String(round2(grams)).replace(".", ",");
 
 export type QuickAmount = { label: string; grams: number };
 
@@ -60,28 +60,28 @@ export function AmountStep({
   onVariant,
 }: Props) {
   const t = useTranslations("scanner");
-  const td = useTranslations("diary");
   const tr = useTranslations("recipes");
   const tf = useTranslations("food");
-  const format = useFormatter();
+  const total = useMacroLine();
   const dish = isDish(food);
   // A cooked dish is eaten by servings.
-  const [value, setValue] = useState(dish && food.pieceGrams ? show(food.pieceGrams) : "");
+  const [value, setValue] = useState(dish && food.pieceGrams ? formatInput(food.pieceGrams) : "");
   const [invalid, setInvalid] = useState(false);
 
   const grams = parseNumber(value);
-  const valid = grams !== null && grams > 0 && grams <= MAX_GRAMS;
-  const total = (m: Macros, digits: number) => {
-    const n = (v: number) => format.number(v, { maximumFractionDigits: digits });
-    return td("mealTotal", { kcal: n(m.kcal), protein: n(m.protein), fat: n(m.fat), carbs: n(m.carbs) });
-  };
+  const valid = grams !== null && grams > 0 && grams <= MAX_PORTION_GRAMS;
 
   const { pieceGrams, packageGrams } = food;
   const picks: QuickAmount[] = [
     ...quick,
-    ...(pieceGrams ? [1, 2].map((n) => ({ label: dish
-              ? tr("servingsQuick", { n, grams: Math.round(pieceGrams * n) })
-              : t("pieces", { n, grams: pieceGrams * n }), grams: pieceGrams * n })) : []),
+    ...(pieceGrams
+      ? [1, 2].map((n) => ({
+          label: dish
+            ? tr("servingsQuick", { n, grams: Math.round(pieceGrams * n) })
+            : t("pieces", { n, grams: pieceGrams * n }),
+          grams: pieceGrams * n,
+        }))
+      : []),
     ...(packageGrams
       ? [
           { label: t("wholePackage", { grams: packageGrams }), grams: packageGrams },
@@ -91,7 +91,7 @@ export function AmountStep({
   ];
 
   const pick = (g: number) => {
-    setValue(show(g));
+    setValue(formatInput(g));
     setInvalid(false);
   };
 
@@ -147,9 +147,7 @@ export function AmountStep({
       )}
 
       <div className="grid gap-2">
-        <Label htmlFor="food-amount">
-          {amountLabel ?? (food.state ? tf(`amount.${food.state}`) : t("amount"))}
-        </Label>
+        <Label htmlFor="food-amount">{amountLabel ?? (food.state ? tf(`amount.${food.state}`) : t("amount"))}</Label>
         <Input
           id="food-amount"
           autoFocus
@@ -174,11 +172,7 @@ export function AmountStep({
         <p className="min-h-5 text-sm font-medium tabular-nums" aria-live="polite">
           {valid && total(macrosForGrams(food, grams), 0)}
         </p>
-        {invalid && (
-          <p className="text-destructive text-sm" role="alert">
-            {t("amountRequired")}
-          </p>
-        )}
+        {invalid && <FormError>{t("amountRequired")}</FormError>}
       </div>
 
       {extra?.(valid ? grams : null)}

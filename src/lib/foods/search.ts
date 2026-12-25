@@ -1,4 +1,5 @@
 import type { DiaryEntry } from "@/lib/diary/types";
+import { memoLast } from "@/lib/memo";
 import type { Recipe } from "@/lib/recipes/types";
 import { isDish } from "./kinds";
 import type { CatalogFood, Food, FoodState } from "./types";
@@ -64,6 +65,21 @@ function collect(foods: Food[], catalog: CatalogFood[], entries: DiaryEntry[]): 
   ];
 }
 
+/** The same for every letter that is typed. */
+const itemsOf = memoLast(collect);
+const variantsOf = memoLast(collect);
+const NO_ENTRIES: DiaryEntry[] = [];
+
+type Words = { name: string[]; other: string[] };
+
+/** Cutting names into words is the slow part of a search, so it is done once for each list of foods. */
+const wordsOf = memoLast((items: Item[], states: StateWords): Words[] =>
+  items.map(({ food, terms }) => ({
+    name: toWords(food.name),
+    other: toWords(`${food.brand ?? ""} ${terms} ${food.state ? states[food.state] : ""}`),
+  })),
+);
+
 /** Without a query: recently eaten foods, then the user's other foods. */
 export function searchFoods(
   query: string,
@@ -71,7 +87,7 @@ export function searchFoods(
   catalog: CatalogFood[],
   stateWords: StateWords,
 ): Food[] {
-  const items = collect(data.foods, catalog, data.entries);
+  const items = itemsOf(data.foods, catalog, data.entries);
   const tokens = toWords(query);
 
   if (tokens.length === 0) {
@@ -82,11 +98,11 @@ export function searchFoods(
       .map((i) => i.food);
   }
 
+  const words = wordsOf(items, stateWords);
   return items
-    .flatMap((item) => {
+    .flatMap((item, i) => {
       const { food } = item;
-      const name = toWords(food.name);
-      const other = toWords(`${food.brand ?? ""} ${item.terms} ${food.state ? stateWords[food.state] : ""}`);
+      const { name, other } = words[i];
       let score = (item.own ? -3 : 0) + (item.lastUsed ? -3 : 0);
       for (const token of tokens) {
         const s = scoreToken(token, name, other);
@@ -163,7 +179,7 @@ export function searchByName<T extends { name: string }>(query: string, dishes: 
 export function findStateVariants(food: Food, foods: Food[], catalog: CatalogFood[]): Food[] {
   if (!food.state) return [food];
   const variants = new Map<FoodState, Food>([[food.state, food]]);
-  for (const { food: f } of collect(foods, catalog, [])) {
+  for (const { food: f } of variantsOf(foods, catalog, NO_ENTRIES)) {
     if (f.state && !variants.has(f.state) && f.name === food.name && f.brand === food.brand) variants.set(f.state, f);
   }
   return [...variants.values()].sort((a, b) => STATE_ORDER[a.state!] - STATE_ORDER[b.state!]);

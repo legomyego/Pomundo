@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
+import { AppDialog } from "@/components/layout/app-dialog";
 import { HomeChecklist } from "@/components/pantry/home-checklist";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { RowMenu } from "@/components/ui/row-menu";
 import { addDays } from "@/lib/dates";
@@ -24,7 +24,6 @@ const DIARY_DAYS = 30;
 export function AbsentFoods({ data, foods, today }: { data: AppData; foods: FoodIndex; today: string }) {
   const t = useTranslations("home");
   const tf = useTranslations("food");
-  const td = useTranslations("diary");
   const [open, setOpen] = useState(false);
   /** Foods the question is about, null = closed. */
   const [asking, setAsking] = useState<Food[] | null>(null);
@@ -96,28 +95,25 @@ export function AbsentFoods({ data, foods, today }: { data: AppData; foods: Food
         </section>
       )}
 
-      <Dialog open={asking !== null} onOpenChange={(o) => !o && setAsking(null)}>
-        <DialogContent
-          closeLabel={td("close")}
-          onOpenAutoFocus={(e) => e.preventDefault()}
-        >
-          <DialogHeader>
-            <DialogTitle className="pr-6 leading-tight">{t(asking?.length === 1 ? "have" : "mark")}</DialogTitle>
-            <DialogDescription>{t("markHint")}</DialogDescription>
-          </DialogHeader>
-          {asking && (
-            <HomeChecklist
-              rows={asking.map((food) => ({ food, grams: homeGuess(food, null) }))}
-              initial={asking.length === 1}
-              foods={foods}
-              backLabel={t("cancel")}
-              onBack={() => setAsking(null)}
-              submitLabel={t("save")}
-              onDone={() => setAsking(null)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <AppDialog
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        title={t(asking?.length === 1 ? "have" : "mark")}
+        hint={t("markHint")}
+        noFocus
+      >
+        {asking && (
+          <HomeChecklist
+            rows={asking.map((food) => ({ food, grams: homeGuess(food, null) }))}
+            initial={asking.length === 1}
+            foods={foods}
+            backLabel={t("cancel")}
+            onBack={() => setAsking(null)}
+            submitLabel={t("save")}
+            onDone={() => setAsking(null)}
+          />
+        )}
+      </AppDialog>
     </>
   );
 }

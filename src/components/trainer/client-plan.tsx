@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { AddEntryDialog } from "@/components/diary/add-entry-dialog";
 import { useMealName } from "@/components/diary/meal-name";
 import { useMacroLine } from "@/components/diary/macro-line";
 import { Problem, useSharing } from "@/components/household/invite";
+import { Stepper } from "@/components/layout/stepper";
+import { RecipeAmountStep } from "@/components/recipes/recipe-amount-step";
 import { AmountStep } from "@/components/scanner/amount-step";
 import { FoodDialog } from "@/components/search/search-dialog";
 import { Button } from "@/components/ui/button";
@@ -15,11 +17,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addDays, fromDateKey, toDateKey } from "@/lib/dates";
-import { useFoodIndex } from "@/lib/foods/all-foods";
 import { shortName } from "@/lib/household/types";
-import { deviation, macrosForGrams, sumMacros } from "@/lib/nutrition";
-import { recipeFacts } from "@/lib/recipes/calc";
-import { useAppData } from "@/lib/store/store";
+import { deviation, sumMacros } from "@/lib/nutrition";
+import { foodPortion, recipePortion } from "@/lib/planner/portion";
 import { syncNow } from "@/lib/store/sync";
 import {
   addPlanItems,
@@ -62,14 +62,11 @@ export function ClientPlan({ clientId }: { clientId: string }) {
 function Day({ client }: { client: Client }) {
   const t = useTranslations("trainer");
   const td = useTranslations("diary");
-  const tr = useTranslations("recipes");
   const ts = useTranslations("search");
   const format = useFormatter();
   const line = useMacroLine();
   const mealName = useMealName();
   const shownName = (meal: string) => mealName({ name: meal, key: null });
-  const data = useAppData();
-  const foods = useFoodIndex(data);
   const [date, setDate] = useState(() => toDateKey(new Date()));
   const [loaded, setLoaded] = useState<(ClientDay & { date: string }) | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -113,17 +110,14 @@ function Day({ client }: { client: Client }) {
   return (
     <>
       <h1 className="text-2xl font-semibold break-words">{shortName(client.name) ?? t("noName")}</h1>
-      <div className="flex items-center justify-between">
-        <Button variant="ghost" size="icon" aria-label={td("prevDay")} onClick={() => setDate((d) => addDays(d, -1))}>
-          <ChevronLeft />
-        </Button>
+      <Stepper
+        back={{ label: td("prevDay"), onClick: () => setDate((d) => addDays(d, -1)) }}
+        forward={{ label: td("nextDay"), onClick: () => setDate((d) => addDays(d, 1)) }}
+      >
         <p className="font-medium">
           {format.dateTime(fromDateKey(date), { weekday: "short", day: "numeric", month: "long" })}
         </p>
-        <Button variant="ghost" size="icon" aria-label={td("nextDay")} onClick={() => setDate((d) => addDays(d, 1))}>
-          <ChevronRight />
-        </Button>
-      </div>
+      </Stepper>
 
       <Card className="gap-1 px-4 text-sm tabular-nums">
         <p>
@@ -233,50 +227,17 @@ function Day({ client }: { client: Client }) {
             {...context}
             submitLabel={t("addToPlan")}
             amountLabel={t("amount")}
-            onSave={(grams) => {
-              const food = resolve();
-              add(
-                {
-                  ...macrosForGrams(food, grams),
-                  name: food.name,
-                  foodId: food.id,
-                  recipeId: null,
-                  grams,
-                  state: food.state ?? null,
-                },
-                adding!,
-              );
-            }}
+            onSave={(grams) => add(foodPortion(resolve(), grams), adding!)}
           />
         )}
-        recipeAmount={({ recipe, ...context }) => {
-          const facts = recipeFacts(recipe, foods);
-          return (
-            <AmountStep
-              {...context}
-              food={{ name: recipe.name, ...facts.per100 }}
-              submitLabel={t("addToPlan")}
-              amountLabel={t("amount")}
-              quick={[1, 0.5, 2].map((n) => ({
-                label: tr("servingsQuick", { n, grams: Math.round(facts.servingGrams * n) }),
-                grams: facts.servingGrams * n,
-              }))}
-              onSave={(grams) =>
-                add(
-                  {
-                    ...macrosForGrams(facts.per100, grams),
-                    name: recipe.name,
-                    foodId: null,
-                    recipeId: recipe.id,
-                    grams,
-                    state: null,
-                  },
-                  adding!,
-                )
-              }
-            />
-          );
-        }}
+        recipeAmount={(context) => (
+          <RecipeAmountStep
+            {...context}
+            submitLabel={t("addToPlan")}
+            amountLabel={t("amount")}
+            onSave={(grams, { per100 }) => add(recipePortion(context.recipe, per100, grams), adding!)}
+          />
+        )}
       />
       <AddEntryDialog
         open={quick !== null}

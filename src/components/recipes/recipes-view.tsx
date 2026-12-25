@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarPlus, CookingPot, Link2, Plus } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
+import { Loading } from "@/components/layout/loading";
 import { CookDialog } from "@/components/pantry/cook-dialog";
 import { ServingsLeft } from "@/components/pantry/servings-left";
 import { usePrice } from "@/components/pantry/use-price";
@@ -27,9 +28,8 @@ import { useAppData } from "@/lib/store/store";
 const OPEN_KEY = "recipes/open";
 
 export function RecipesView() {
-  const td = useTranslations("diary");
   const data = useAppData();
-  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{td("loading")}</p>;
+  if (!data) return <Loading />;
   // Another account has other drafts.
   return <Recipes key={data.ownerId} data={data} />;
 }
@@ -124,9 +124,7 @@ function Recipes({ data }: { data: AppData }) {
               onClick={() => openEditor(key)}
             >
               <span className="line-clamp-2 font-semibold break-words">{value.name.trim() || tdr("unnamed")}</span>
-              <span className="text-muted-foreground text-sm">
-                {tdr("recipe", { count: value.lines.length })}
-              </span>
+              <span className="text-muted-foreground text-sm">{tdr("recipe", { count: value.lines.length })}</span>
             </button>
           ))}
         </Card>

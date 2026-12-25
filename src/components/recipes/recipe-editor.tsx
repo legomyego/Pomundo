@@ -2,40 +2,41 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronLeft, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, Trash2 } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
-import { useHomeStock } from "@/components/pantry/home-stock";
-import { AmountStep, type AmountContext } from "@/components/scanner/amount-step";
+import { IngredientAmount, IngredientList, type IngredientLine } from "@/components/recipes/ingredient-list";
 import { FoodDialog, type FoodDialogStart } from "@/components/search/search-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useDraft } from "@/lib/drafts";
 import type { FoodIndex } from "@/lib/foods/all-foods";
-import { parseNumber } from "@/lib/numbers";
-import { macrosForGrams } from "@/lib/nutrition";
+import { MAX_DISH_GRAMS, MAX_SERVINGS } from "@/lib/max-amounts";
+import { formatInput, parseNumber } from "@/lib/numbers";
 import { recipeActions } from "@/lib/recipes/actions";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { Recipe, RecipeInput } from "@/lib/recipes/types";
 import { resolveId } from "@/lib/store/store";
 
-const MAX_SERVINGS = 100;
-const MAX_GRAMS = 100_000;
-const show = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
-
-type Line = { key: number; foodId: string; grams: string };
-
 /** The recipe as it is typed. */
-export type RecipeFields = { name: string; servings: string; totalGrams: string; notes: string; lines: Line[] };
+export type RecipeFields = {
+  name: string;
+  servings: string;
+  totalGrams: string;
+  notes: string;
+  lines: IngredientLine[];
+};
 
 const toFields = (recipe: RecipeInput | null): RecipeFields => ({
   name: recipe?.name ?? "",
-  servings: show(recipe?.servings ?? 1),
-  totalGrams: show(recipe?.totalGrams ?? null),
+  servings: formatInput(recipe?.servings ?? 1),
+  totalGrams: formatInput(recipe?.totalGrams ?? null),
   notes: recipe?.notes ?? "",
-  lines: recipe?.items.map((i, key) => ({ key, foodId: i.foodId, grams: show(i.grams) })) ?? [],
+  lines: recipe?.items.map((i, key) => ({ key, foodId: i.foodId, grams: formatInput(i.grams) })) ?? [],
 });
 
 type Props = {
@@ -69,13 +70,12 @@ export function RecipeEditor({
   children,
 }: Props) {
   const t = useTranslations("recipes");
-  const tf = useTranslations("food");
   const td = useTranslations("drafts");
   const line = useMacroLine();
   const draft = useDraft(draftKey, toFields(recipe), toFields(recipe ?? start));
   const { name, servings, totalGrams, notes, lines } = draft.value;
   const edit = (patch: Partial<RecipeFields>) => draft.set((fields) => ({ ...fields, ...patch }));
-  const setLines = (change: (lines: Line[]) => Line[]) =>
+  const setLines = (change: (lines: IngredientLine[]) => IngredientLine[]) =>
     draft.set((fields) => ({ ...fields, lines: change(fields.lines) }));
   const [picking, setPicking] = useState<FoodDialogStart | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -111,10 +111,10 @@ export function RecipeEditor({
     const valid =
       name.trim() !== "" &&
       items.length > 0 &&
-      parsedLines.every((l) => l.value > 0 && l.value <= MAX_GRAMS) &&
+      parsedLines.every((l) => l.value > 0 && l.value <= MAX_DISH_GRAMS) &&
       parsedServings > 0 &&
       parsedServings <= MAX_SERVINGS &&
-      (parsedTotal === null || (parsedTotal > 0 && parsedTotal <= MAX_GRAMS));
+      (parsedTotal === null || (parsedTotal > 0 && parsedTotal <= MAX_DISH_GRAMS));
     if (!valid) {
       setInvalid(true);
       return;
@@ -171,58 +171,14 @@ export function RecipeEditor({
           />
         </div>
 
-        <section className="space-y-2">
-          <h2 className="text-sm font-medium">{t("ingredients")}</h2>
-          {lines.length === 0 && <p className="text-muted-foreground text-sm">{t("noIngredients")}</p>}
-          <ul className="divide-y">
-            {parsedLines.map((l) => {
-              const food = foods.get(l.foodId);
-              const label = food?.name ?? t("unknownFood");
-              return (
-                <li key={l.key} className="flex items-center gap-2 py-2">
-                  <div className="min-w-0 flex-1 text-sm">
-                    <p className="break-words">
-                      {label}
-                      {food?.state && (
-                        <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>
-                      )}
-                    </p>
-                    {food && l.value > 0 && (
-                      <p className="text-muted-foreground text-xs tabular-nums">
-                        {line(macrosForGrams(food, l.value))}
-                      </p>
-                    )}
-                  </div>
-                  <Input
-                    inputMode="decimal"
-                    autoComplete="off"
-                    className="w-20 text-right"
-                    aria-label={t("ingredientGrams", { name: label })}
-                    aria-invalid={(invalid && !(l.value > 0)) || undefined}
-                    value={l.grams}
-                    onChange={(e) => {
-                      const grams = e.target.value;
-                      setLines((all) => all.map((x) => (x.key === l.key ? { ...x, grams } : x)));
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("removeIngredient", { name: label })}
-                    onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}
-                  >
-                    <Trash2 />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-          <Button type="button" variant="outline" className="w-full" onClick={() => setPicking("search")}>
-            <Plus />
-            {t("addIngredient")}
-          </Button>
-        </section>
+        <IngredientList
+          lines={parsedLines}
+          foods={foods}
+          invalid={invalid}
+          onGrams={(key, grams) => setLines((all) => all.map((l) => (l.key === key ? { ...l, grams } : l)))}
+          onRemove={(key) => setLines((all) => all.filter((l) => l.key !== key))}
+          onAdd={() => setPicking("search")}
+        />
 
         <div className="grid grid-cols-2 items-end gap-3">
           <div className="grid gap-2">
@@ -252,13 +208,7 @@ export function RecipeEditor({
 
         <div className="grid gap-2">
           <Label htmlFor="recipe-notes">{t("notes")}</Label>
-          <textarea
-            id="recipe-notes"
-            rows={3}
-            value={notes}
-            onChange={(e) => edit({ notes: e.target.value })}
-            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm"
-          />
+          <Textarea id="recipe-notes" rows={3} value={notes} onChange={(e) => edit({ notes: e.target.value })} />
         </div>
 
         <Card>
@@ -276,11 +226,7 @@ export function RecipeEditor({
           </CardContent>
         </Card>
 
-        {invalid && (
-          <p className="text-destructive text-sm" role="alert">
-            {t("invalid")}
-          </p>
-        )}
+        {invalid && <FormError>{t("invalid")}</FormError>}
         {children}
         <div className="flex gap-2">
           <Button
@@ -308,7 +254,7 @@ export function RecipeEditor({
             onSave={(foodId, grams) => {
               setLines((all) => [
                 ...all,
-                { key: Math.max(-1, ...all.map((l) => l.key)) + 1, foodId, grams: show(grams) },
+                { key: Math.max(-1, ...all.map((l) => l.key)) + 1, foodId, grams: formatInput(grams) },
               ]);
               setInvalid(false);
               setPicking(null);
@@ -343,30 +289,5 @@ export function RecipeEditor({
         />
       )}
     </>
-  );
-}
-
-function IngredientAmount({
-  resolve,
-  onSave,
-  ...context
-}: AmountContext & { onSave: (foodId: string, grams: number) => void }) {
-  const t = useTranslations("recipes");
-  const tf = useTranslations("food");
-  const { food } = context;
-  const home = useHomeStock(food, "whole");
-  return (
-    <AmountStep
-      {...context}
-      amountLabel={food.state ? tf(`amount.${food.state}`) : t("ingredientAmount")}
-      submitLabel={t("ingredientAdd")}
-      extra={home.question}
-      onSave={(grams) => {
-        if (!home.isReady(grams)) return;
-        const saved = resolve();
-        home.save(saved, grams);
-        onSave(saved.id, grams);
-      }}
-    />
   );
 }

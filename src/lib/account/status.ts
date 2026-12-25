@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createStore } from "@/lib/browser-store";
 import { reportError } from "@/lib/problems/report";
 import { createClient } from "@/lib/supabase/client";
 import { PRIVACY_VERSION } from "./privacy";
@@ -11,42 +11,13 @@ import { PRIVACY_VERSION } from "./privacy";
 export type AccountStatus = { admin: boolean; setupDone: boolean; privacyVersion: string | null };
 type Saved = { userId: string; status: AccountStatus | null };
 
-const STORAGE_KEY = "pomona:account:v1";
-let saved: Saved | null | undefined;
+const store = createStore<Saved | null>("pomona:account:v1", (saved) => saved as Saved | null, null);
 /** Asked since the app was opened. */
 let askedFor: string | null = null;
-const listeners = new Set<() => void>();
-
-function read(): Saved | null {
-  if (saved !== undefined) return saved;
-  try {
-    saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as Saved | null;
-  } catch {
-    saved = null;
-  }
-  return saved;
-}
-
-function write(next: Saved) {
-  saved = next;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Storage is full or blocked: it is asked again next time.
-  }
-  listeners.forEach((l) => l());
-}
 
 /** undefined = not known yet, null = the database has no registration yet or did not answer. */
 export function useAccountStatus(userId: string | null): AccountStatus | null | undefined {
-  const current = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    read,
-    () => null,
-  );
+  const current = store.use();
   return userId && current?.userId === userId ? current.status : undefined;
 }
 
@@ -57,12 +28,12 @@ export async function loadAccountStatus(userId: string, again = false): Promise<
   if (askedFor === userId && !again) return;
   askedFor = userId;
   const { data, error } = await createClient().rpc("account_status");
-  if (!error) return write({ userId, status: data as AccountStatus });
+  if (!error) return store.set({ userId, status: data as AccountStatus });
   askedFor = null;
   // PGRST202: the migration has not been run. The app works as before.
   if (error.code !== "PGRST202" && navigator.onLine) reportError("sync", error, "account status");
   // Nobody is kept out because of a failure. The next opening asks again.
-  if (read()?.userId !== userId) write({ userId, status: null });
+  if (store.get()?.userId !== userId) store.set({ userId, status: null });
 }
 
 async function call(name: "accept_privacy" | "finish_setup", args = {}) {

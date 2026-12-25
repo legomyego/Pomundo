@@ -2,36 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { MACRO_FIELDS, MacroInputs, toMacroFields, type MacroFields } from "@/components/diary/macro-inputs";
 import { DraftNote } from "@/components/layout/draft-note";
 import { FoodFinder, type FoodFacts } from "@/components/scanner/food-finder";
 import { LabelReader } from "@/components/scanner/label-reader";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { kcalMismatch } from "@/lib/ai/label";
 import type { LabelFacts } from "@/lib/ai/types";
 import { useDraft } from "@/lib/drafts";
 import { FOOD_STATES, type FoodDraft, type FoodInput, type FoodState } from "@/lib/foods/types";
-import { parseNumber } from "@/lib/numbers";
-
-const NUTRIENTS = [
-  { key: "kcal", label: "calories", unit: "kcal" },
-  { key: "protein", label: "protein", unit: "grams" },
-  { key: "fat", label: "fat", unit: "grams" },
-  { key: "carbs", label: "carbs", unit: "grams" },
-] as const;
-
-type Nutrient = (typeof NUTRIENTS)[number]["key"];
-
-const show = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
+import { formatInput, parseNumber } from "@/lib/numbers";
 
 type Fields = {
   name: string;
   brand: string;
   packageGrams: string;
   pieceGrams: string;
-  values: Record<Nutrient, string>;
+  values: MacroFields;
   state: FoodState | null;
   /** What the AI read from the label. Its sugar and salt have no fields of their own. */
   label: LabelFacts | null;
@@ -42,9 +33,9 @@ type Fields = {
 const toFields = (food: FoodDraft): Fields => ({
   name: food.name ?? "",
   brand: food.brand ?? "",
-  packageGrams: show(food.packageGrams),
-  pieceGrams: show(food.pieceGrams ?? null),
-  values: { kcal: show(food.kcal), protein: show(food.protein), fat: show(food.fat), carbs: show(food.carbs) },
+  packageGrams: formatInput(food.packageGrams),
+  pieceGrams: formatInput(food.pieceGrams ?? null),
+  values: toMacroFields(food),
   state: food.state ?? null,
   label: null,
   similar: null,
@@ -63,7 +54,6 @@ type Props = {
 /** Product details per 100 g, typed from the package or read from a photo of the label. */
 export function FoodForm({ draft, onSave, onBack }: Props) {
   const t = useTranslations("scanner");
-  const td = useTranslations("diary");
   const tf = useTranslations("food");
   // The dialog closes with a touch beside it, so what was typed has to outlive it.
   const typed = useDraft(draftKey(draft), toFields(draft));
@@ -78,9 +68,9 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
       similar: facts,
       label: null,
       name: f.name.trim() ? f.name : facts.name,
-      values: { kcal: show(facts.kcal), protein: show(facts.protein), fat: show(facts.fat), carbs: show(facts.carbs) },
+      values: toMacroFields(facts),
       state: facts.state ?? f.state,
-      pieceGrams: f.pieceGrams || show(facts.pieceGrams ?? null),
+      pieceGrams: f.pieceGrams || formatInput(facts.pieceGrams ?? null),
     }));
   }
 
@@ -89,7 +79,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
     typed.set((f) => {
       const next = { ...f.values };
       // What could not be read stays as it was.
-      for (const { key } of NUTRIENTS) if (facts[key] !== null) next[key] = show(facts[key]);
+      for (const { key } of MACRO_FIELDS) if (facts[key] !== null) next[key] = formatInput(facts[key]);
       return { ...f, label: facts, similar: null, name: f.name || (facts.name ?? ""), values: next };
     });
   }
@@ -97,11 +87,17 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     // Empty becomes NaN here: an unknown value must not be saved as 0.
-    const [kcal, protein, fat, carbs] = NUTRIENTS.map(({ key }) => parseNumber(values[key]) ?? NaN);
+    const [kcal, protein, fat, carbs] = MACRO_FIELDS.map(({ key }) => parseNumber(values[key]) ?? NaN);
     const pack = parseNumber(packageGrams);
     const piece = parseNumber(pieceGrams);
     // Labels are rounded, so the sum may go slightly over 100 g.
-    if (!name.trim() || !(kcal <= 900) || !(protein + fat + carbs <= 101) || Number.isNaN(pack) || Number.isNaN(piece)) {
+    if (
+      !name.trim() ||
+      !(kcal <= 900) ||
+      !(protein + fat + carbs <= 101) ||
+      Number.isNaN(pack) ||
+      Number.isNaN(piece)
+    ) {
       setInvalid(true);
       return;
     }
@@ -121,7 +117,10 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
       fat,
       carbs,
       // Numbers changed by hand are the user's own.
-      source: similar?.source === "usda" && NUTRIENTS.every(({ key }) => values[key] === show(similar[key])) ? "usda" : "user",
+      source:
+        similar?.source === "usda" && MACRO_FIELDS.every(({ key }) => values[key] === formatInput(similar[key]))
+          ? "usda"
+          : "user",
     });
   }
 
@@ -185,31 +184,18 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
 
       <fieldset className="grid grid-cols-2 gap-3">
         <legend className="text-muted-foreground mb-2 text-sm">{t("per100")}</legend>
-        {NUTRIENTS.map(({ key, label, unit }) => (
-          <div key={key} className="grid gap-2">
-            <Label htmlFor={`food-${key}`}>
-              {td(label)}, {td(unit)}
-            </Label>
-            <Input
-              id={`food-${key}`}
-              inputMode="decimal"
-              value={values[key]}
-              onChange={(e) => edit({ values: { ...values, [key]: e.target.value } })}
-              autoComplete="off"
-            />
-          </div>
-        ))}
+        <MacroInputs
+          idPrefix="food"
+          values={values}
+          onChange={(key, value) => edit({ values: { ...values, [key]: value } })}
+        />
       </fieldset>
 
       {similar && <SimilarNote similar={similar} />}
 
       {label && <LabelCheck label={label} values={values} hasName={name.trim() !== ""} />}
 
-      {invalid && (
-        <p className="text-destructive text-sm" role="alert">
-          {t("formInvalid")}
-        </p>
-      )}
+      {invalid && <FormError>{t("formInvalid")}</FormError>}
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onBack}>
@@ -242,14 +228,14 @@ function SimilarNote({ similar }: { similar: FoodFacts }) {
   );
 }
 
-type LabelCheckProps = { label: LabelFacts; values: Record<Nutrient, string>; hasName: boolean };
+type LabelCheckProps = { label: LabelFacts; values: MacroFields; hasName: boolean };
 
 /** Asks to compare the numbers with the package and points at what looks wrong. */
 function LabelCheck({ label, values, hasName }: LabelCheckProps) {
   const t = useTranslations("label");
   const td = useTranslations("diary");
-  const [kcal, protein, fat, carbs] = NUTRIENTS.map(({ key }) => parseNumber(values[key]));
-  const empty = NUTRIENTS.filter(({ key }) => !values[key].trim());
+  const [kcal, protein, fat, carbs] = MACRO_FIELDS.map(({ key }) => parseNumber(values[key]));
+  const empty = MACRO_FIELDS.filter(({ key }) => !values[key].trim());
   // Unread numbers count as 0, so then only a sum that is too big already says something.
   const sum = kcal === null ? null : kcalMismatch(kcal, protein ?? 0, fat ?? 0, carbs ?? 0);
   const counted = sum !== null && (empty.length === 0 || sum > kcal!) ? sum : null;

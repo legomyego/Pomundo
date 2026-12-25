@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ImageUp, ScanText } from "lucide-react";
 import { AiLeft, useAiProblem } from "@/components/ai/ai-notice";
-import type { CameraError } from "@/components/scanner/barcode-camera";
+import type { CameraError } from "@/components/scanner/use-camera";
 import { LabelCamera } from "@/components/scanner/label-camera";
 import { LabelCrop } from "@/components/scanner/label-crop";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { askAboutLabel, isTired, useAiStatus } from "@/lib/ai/client";
 import type { LabelFacts } from "@/lib/ai/types";
 
@@ -135,11 +136,7 @@ export function LabelReader({ onRead }: { onRead: (facts: LabelFacts) => void })
         </p>
       )}
 
-      {error && (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
     </div>
   );
 }

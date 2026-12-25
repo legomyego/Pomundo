@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { createListeners, readJson, writeJson } from "@/lib/browser-store";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import type { Food } from "@/lib/foods/types";
 import type { Macros } from "@/lib/nutrition";
@@ -17,27 +18,10 @@ const OLD_FOODS_KEY = "pomona:foods:v1";
 let data: AppData | null = null;
 /** Browser ids replaced by database ids at the first sign-in: an open dialog may still hold the old ones. */
 let aliases = new Map<string, string>();
-const listeners = new Set<() => void>();
+const { notify, subscribe: listen } = createListeners();
 let onLocalChange: () => void = () => {};
 
-function readJson<T>(key: string): T | null {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null; // Corrupt or unavailable storage.
-  }
-}
-
-function writeJson(key: string, value: unknown): boolean {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch (e) {
-    reportError("storage", e);
-    return false; // Storage full or blocked (private mode): keep working in memory.
-  }
-}
+const save = (key: string, value: unknown) => writeJson(key, value, (e) => reportError("storage", e));
 
 /** Data written before the app could save to the database. */
 function readOldFormat(): AppData | null {
@@ -65,7 +49,7 @@ function load(): AppData {
   const saved = complete(readJson(STORAGE_KEY));
   if (saved) return saved;
   const initial = readOldFormat() ?? emptyData();
-  if (writeJson(STORAGE_KEY, initial)) {
+  if (save(STORAGE_KEY, initial)) {
     window.localStorage.removeItem(OLD_DIARY_KEY);
     window.localStorage.removeItem(OLD_FOODS_KEY);
   }
@@ -77,10 +61,14 @@ export function getData(): AppData {
   return data;
 }
 
+/** Inside batch(): nothing is written or drawn until its end. */
+let batching = false;
+
 export function setData(next: AppData) {
   data = next;
-  writeJson(STORAGE_KEY, next);
-  listeners.forEach((l) => l());
+  if (batching) return;
+  save(STORAGE_KEY, next);
+  notify();
 }
 
 /** Applies a change made by the user here and queues it for the database. */
@@ -92,7 +80,23 @@ export function change(...changes: Change[]) {
     // Without an owner there is nothing to queue: the first sign-in takes everything.
     outbox: current.ownerId ? unlinkMoves(changes.reduce(enqueue, current.outbox), next.entries) : [],
   });
-  onLocalChange();
+  if (!batching) onLocalChange();
+}
+
+/** Several actions in a row as one: the whole copy is written and the screen is drawn once. */
+export function batch<T>(run: () => T): T {
+  if (batching) return run();
+  const before = getData();
+  batching = true;
+  try {
+    return run();
+  } finally {
+    batching = false;
+    if (getData() !== before) {
+      setData(getData());
+      onLocalChange();
+    }
+  }
 }
 
 export function setLocalChangeHandler(handler: () => void) {
@@ -110,7 +114,7 @@ export function resolveId(id: string): string {
 /** Another account signed in: put this account's copy aside, so that its unsaved changes are not lost. */
 export function switchOwner(ownerId: string) {
   const current = getData();
-  if (current.ownerId) writeJson(`${STORAGE_KEY}:${current.ownerId}`, current);
+  if (current.ownerId) save(`${STORAGE_KEY}:${current.ownerId}`, current);
   setData(complete(readJson(`${STORAGE_KEY}:${ownerId}`)) ?? { ...emptyData(), ownerId });
 }
 
@@ -119,7 +123,7 @@ export function putAside() {
   const current = getData();
   if (current.ownerId) {
     const key = `${STORAGE_KEY}:${current.ownerId}`;
-    if (current.outbox.length > 0) writeJson(key, current);
+    if (current.outbox.length > 0) save(key, current);
     else window.localStorage.removeItem(key);
   }
   setData(emptyData());
@@ -136,7 +140,7 @@ export function takeBack(ownerId: string) {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
+  const stop = listen(listener);
   // Keep several open tabs in sync.
   const onStorage = (e: StorageEvent) => {
     if (e.key === STORAGE_KEY) {
@@ -146,7 +150,7 @@ function subscribe(listener: () => void) {
   };
   window.addEventListener("storage", onStorage);
   return () => {
-    listeners.delete(listener);
+    stop();
     window.removeEventListener("storage", onStorage);
   };
 }

@@ -35,7 +35,7 @@ export type PlannedMeal = {
 };
 
 /** Without a note the weight is raw or dry, so only cooked food is told apart. */
-export function productKey(i: Ingredient): string {
+function productKey(i: Ingredient): string {
   return [[...stems(i.name)].sort().join(" "), i.state === "cooked" ? "cooked" : "", i.amount?.unit ?? ""].join("|");
 }
 
@@ -57,8 +57,7 @@ export function listProducts(meals: ParsedMeal[]): Product[] {
       if (known) {
         known.mealCount++;
         known.state ??= i.state;
-      }
-      else products.set(key, { key, name: i.name, state: i.state, unit: i.amount!.unit, mealCount: 1 });
+      } else products.set(key, { key, name: i.name, state: i.state, unit: i.amount!.unit, mealCount: 1 });
     }
   }
   return [...products.values()].sort((a, b) => b.mealCount - a.mealCount);
@@ -127,7 +126,14 @@ export function planMeal(meal: ParsedMeal, links: Map<string, Link>): PlannedMea
   // The sheet is right about the meal, so the parts are adjusted to add up to it.
   const grams = parts.map((p) => p.grams);
   const shares = Object.fromEntries(
-    MACROS.map((m) => [m, share(meal.total[m], parts.map((p) => p.macros[m]), grams)]),
+    MACROS.map((m) => [
+      m,
+      share(
+        meal.total[m],
+        parts.map((p) => p.macros[m]),
+        grams,
+      ),
+    ]),
   ) as Record<(typeof MACROS)[number], number[]>;
   return {
     meal,

@@ -58,7 +58,7 @@ export function cookedNutrients({ recipe, servings, grams }: Omit<Cooking, "best
 }
 
 /** The products for this many servings that are at home. */
-export function planCooking(recipe: Recipe, servings: number, pantry: PantryItem[], foods: FoodIndex): StockPlan[] {
+function planCooking(recipe: Recipe, servings: number, pantry: PantryItem[], foods: FoodIndex): StockPlan[] {
   const { grams } = recipeFacts(recipe, foods);
   return grams > 0 ? planIngredients(recipe, grams, (grams * servings) / recipe.servings, pantry, foods) : [];
 }
@@ -119,7 +119,11 @@ const sameTime = (a: PantryMove, b: PantryMove) => Date.parse(a.createdAt) === D
 const isIngredientMove = (m: PantryMove) => m.reason === "eaten" && m.diaryEntryId === null;
 
 /** The dish a product went into, null = it was not cooked. */
-export function cookedInto(m: PantryMove, { moves, pantry }: Pick<AppData, "moves" | "pantry">, foods: FoodIndex): Food | null {
+export function cookedInto(
+  m: PantryMove,
+  { moves, pantry }: Pick<AppData, "moves" | "pantry">,
+  foods: FoodIndex,
+): Food | null {
   if (!isIngredientMove(m)) return null;
   for (const other of moves) {
     if (other.reason !== "purchase" || !sameTime(m, other)) continue;

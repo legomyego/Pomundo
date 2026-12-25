@@ -1,6 +1,5 @@
 /** Providers a user can connect with their own account. */
-export const OWN_PROVIDERS = ["openrouter", "openai", "anthropic"] as const;
-export type OwnProvider = (typeof OWN_PROVIDERS)[number];
+export type OwnProvider = "openrouter" | "openai" | "anthropic";
 
 /** Models to choose from, the first one is chosen at the start. OpenRouter also takes any other id. */
 export const MODELS: Record<OwnProvider, readonly string[]> = {

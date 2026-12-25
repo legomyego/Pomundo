@@ -2,22 +2,22 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import type { Food, FoodInput } from "@/lib/foods/types";
-import { parseNumber, round2 } from "@/lib/numbers";
+import { MAX_STOCK_GRAMS } from "@/lib/max-amounts";
+import { formatInput, parseNumber } from "@/lib/numbers";
 import { pantryActions } from "@/lib/pantry/actions";
 import { asKept, homeGuess, isUnknownAtHome, keptGrams, leftGuess } from "@/lib/pantry/at-home";
 import { useAppData } from "@/lib/store/store";
 
-export const MAX_HOME_GRAMS = 1_000_000;
-export const showGrams = (v: number | null) => (v === null ? "" : String(round2(v)).replace(".", ","));
-
 /** Grams typed by the user, null = not a usable amount. */
 export function readGrams(text: string): number | null {
   const grams = parseNumber(text);
-  return grams !== null && grams > 0 && grams <= MAX_HOME_GRAMS ? grams : null;
+  return grams !== null && grams > 0 && grams <= MAX_STOCK_GRAMS ? grams : null;
 }
 
 /**
@@ -40,7 +40,7 @@ export function useHomeStock(food: FoodInput, ask: "whole" | "rest") {
   function text(grams: number | null): string {
     if (typed !== null) return typed;
     const same = grams === null ? null : keptGrams(food, kept, grams);
-    return showGrams(ask === "whole" ? homeGuess(kept, same) : leftGuess(kept, same));
+    return formatInput(ask === "whole" ? homeGuess(kept, same) : leftGuess(kept, same));
   }
 
   return {
@@ -48,12 +48,10 @@ export function useHomeStock(food: FoodInput, ask: "whole" | "rest") {
       asked && (
         <div className="grid gap-2">
           <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="accent-primary mt-0.5 size-4 shrink-0"
+            <Checkbox
               checked={checked}
-              onChange={(e) => {
-                setChecked(e.target.checked);
+              onCheckedChange={(on) => {
+                setChecked(on);
                 setInvalid(false);
               }}
             />
@@ -80,11 +78,7 @@ export function useHomeStock(food: FoodInput, ask: "whole" | "rest") {
                   setInvalid(false);
                 }}
               />
-              {invalid && (
-                <p className="text-destructive text-sm" role="alert">
-                  {t("invalid")}
-                </p>
-              )}
+              {invalid && <FormError>{t("invalid")}</FormError>}
             </div>
           )}
         </div>
@@ -100,7 +94,8 @@ export function useHomeStock(food: FoodInput, ask: "whole" | "rest") {
     /** `saved` is the same food with its id. */
     save(saved: Food, grams: number | null): void {
       const amount = readGrams(text(grams));
-      if (asked && checked && amount !== null) pantryActions.have([{ food: asKept(saved, foods), grams: amount }], foods);
+      if (asked && checked && amount !== null)
+        pantryActions.have([{ food: asKept(saved, foods), grams: amount }], foods);
     },
   };
 }

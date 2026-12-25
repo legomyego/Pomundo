@@ -3,19 +3,22 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, X } from "lucide-react";
+import { FoodName } from "@/components/diary/food-name";
 import { useMacroLine } from "@/components/diary/macro-line";
+import { MealSelect } from "@/components/diary/meal-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/select";
 import type { Proposal } from "@/lib/ai/proposal";
 import { toDateKey } from "@/lib/dates";
 import { addDish } from "@/lib/diary/add-dish";
+import { firstFreeMeal } from "@/lib/diary/first-free-meal";
 import { diaryActions } from "@/lib/diary/local-store";
-import type { MealSlot } from "@/lib/diary/types";
 import type { FoodIndex } from "@/lib/foods/all-foods";
-import { parseNumber } from "@/lib/numbers";
+import { MAX_PORTION_GRAMS } from "@/lib/max-amounts";
+import { formatInput, parseNumber } from "@/lib/numbers";
 import { macrosForGrams, sumMacros } from "@/lib/nutrition";
 import type { AppData } from "@/lib/store/data";
+import { batch } from "@/lib/store/store";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -23,47 +26,49 @@ type Props = {
   addedIds: string[] | null;
   data: AppData;
   foods: FoodIndex;
-  mealName: (meal: MealSlot) => string;
   onChange: (addedIds: string[] | null) => void;
 };
 
-const MAX_GRAMS = 10_000;
-
 /** What the AI proposes to add. Only the button writes it to the diary. */
-export function ProposalCard({ proposal, addedIds, data, foods, mealName, onChange }: Props) {
+export function ProposalCard({ proposal, addedIds, data, foods, onChange }: Props) {
   const t = useTranslations("ai");
   const td = useTranslations("diary");
-  const tf = useTranslations("food");
   const line = useMacroLine();
   const [rows, setRows] = useState(() =>
-    proposal.items.map((item, key) => ({ key, item, grams: String(item.grams).replace(".", ",") })),
+    proposal.items.map((item, key) => ({ key, item, grams: formatInput(item.grams) })),
   );
-  const [mealId, setMealId] = useState(() => {
-    const today = toDateKey(new Date());
-    const eatenIn = new Set(data.entries.filter((e) => e.date === today).map((e) => e.mealId));
-    const wanted = data.meals.find((m) => m.id === proposal.mealId);
-    return (wanted ?? data.meals.find((m) => !eatenIn.has(m.id)) ?? data.meals.at(-1))?.id ?? "";
-  });
+  const [mealId, setMealId] = useState(() =>
+    data.meals.some((m) => m.id === proposal.mealId) ? proposal.mealId! : firstFreeMeal(data, toDateKey(new Date())),
+  );
 
   const parsed = rows.map(({ item, grams }) => {
     const g = parseNumber(grams);
-    return { item, grams: g && g > 0 && g <= MAX_GRAMS ? g : null };
+    return { item, grams: g && g > 0 && g <= MAX_PORTION_GRAMS ? g : null };
   });
   const valid = parsed.length > 0 && parsed.every((r) => r.grams !== null);
 
   function add() {
     const date = toDateKey(new Date());
-    onChange(
+    const ids = batch(() =>
       parsed.map(({ item, grams }) => {
         const macros = macrosForGrams(item.per100, grams!);
         const food = item.foodId ? foods.get(item.foodId) : undefined;
         const recipe = data.recipes.find((r) => r.id === item.recipeId);
         return food || recipe
-          ? addDish({ date, mealId, name: item.name, food: food ?? null, recipe: recipe ?? null, grams: grams!, macros }, foods)
+          ? addDish(
+              { date, mealId, name: item.name, food: food ?? null, recipe: recipe ?? null, grams: grams!, macros },
+              foods,
+            )
           : // Not a food of the app: only the total is written down, with the weight in the name.
-            diaryActions.addEntry({ ...macros, date, mealId, note: t("estimatedNote", { name: item.name, grams: grams! }) });
+            diaryActions.addEntry({
+              ...macros,
+              date,
+              mealId,
+              note: t("estimatedNote", { name: item.name, grams: grams! }),
+            });
       }),
     );
+    onChange(ids);
   }
 
   // The entries may have been deleted in the diary since then.
@@ -101,8 +106,7 @@ export function ProposalCard({ proposal, addedIds, data, foods, mealName, onChan
             <li key={key} className="grid gap-1 text-sm">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 break-words">
-                  {item.name}
-                  {food?.state && <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>}
+                  <FoodName name={item.name} state={food?.state} />
                 </span>
                 <Input
                   className="w-20 text-right"
@@ -140,13 +144,7 @@ export function ProposalCard({ proposal, addedIds, data, foods, mealName, onChan
         </p>
       )}
       <div className="flex gap-2">
-        <NativeSelect aria-label={t("meal")} value={mealId} onChange={(e) => setMealId(e.target.value)}>
-          {data.meals.map((m) => (
-            <option key={m.id} value={m.id}>
-              {mealName(m)}
-            </option>
-          ))}
-        </NativeSelect>
+        <MealSelect aria-label={t("meal")} value={mealId} meals={data.meals} onChange={setMealId} />
         <Button className="shrink-0" disabled={!valid || !mealId} onClick={add}>
           {t("add")}
         </Button>

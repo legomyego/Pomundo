@@ -544,7 +544,11 @@ src/components/diary          экран дневника: итог дня, ка
 src/components/search         поиск продукта по названию
 src/components/scanner        сканер: камера, фото, ввод цифр, граммы, свой продукт
 src/components/sync           запуск синхронизации и строка её состояния
-src/lib/store                 копия данных в браузере, очередь изменений, обмен с Supabase
+src/lib/store                 копия данных в браузере, очередь изменений (data.ts), обмен с Supabase:
+                              rows.ts строки таблиц, read.ts чтение, send.ts отправка, sync.ts когда и что
+src/lib/browser-store.ts      остальное, что хранится в этом браузере: выбор, настройки, общая база
+src/lib/memo.ts               память на последний ответ: индекс продуктов, поиск, цены
+src/lib/max-amounts.ts        наибольшие граммы и порции в формах
 src/lib/diary                 действия дневника
 src/components/import         импорт из таблицы: файл, связь продуктов, список приёмов
 src/lib/sheet-import          разбор таблицы и состава, подбор продуктов, записи для дневника
@@ -588,9 +592,9 @@ src/instrumentation-client.ts ловит ошибки браузера
 src/app/manifest.ts           манифест PWA
 src/app/sw.ts                 service worker
 src/app/serwist/[path]/route.ts  отдаёт /serwist/sw.js
-src/components/layout         нижнее меню, заголовок раздела
+src/components/layout         нижнее меню, заголовок раздела, общие окно, сообщение, стрелки, загрузка
 src/components/more           вкладка «Ещё»
-src/components/ui             компоненты shadcn/ui
+src/components/ui             компоненты shadcn/ui, текст ошибки, галочка, поле для текста
 src/i18n                      языки: список, выбор, настройка next-intl
 src/lib/nutrition.ts          типы КБЖУ, цели по умолчанию
 src/lib/supabase              клиенты Supabase для браузера, сервера и proxy

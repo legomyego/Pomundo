@@ -4,8 +4,9 @@ import type { FoodIndex } from "@/lib/foods/all-foods";
 import { round2 } from "@/lib/numbers";
 import { planRecipeStock, planStock, toStockUse, type StockPlan } from "@/lib/pantry/stock";
 import { recipeFacts } from "@/lib/recipes/calc";
+import { findRecipe } from "@/lib/recipes/find";
 import type { AppData } from "@/lib/store/data";
-import { getData } from "@/lib/store/store";
+import { batch, getData } from "@/lib/store/store";
 import { diaryActions } from "./local-store";
 import type { DiaryEntry } from "./types";
 
@@ -26,15 +27,15 @@ export function planCopyStock(entries: Copyable[], data: StockData, foods: FoodI
   });
 }
 
-function entryStock(entry: Copyable, { pantry, recipes, planRecipes }: StockData, foods: FoodIndex): StockPlan[] {
+function entryStock(entry: Copyable, data: StockData, foods: FoodIndex): StockPlan[] {
   if (entry.grams === undefined) return [];
   if (entry.recipeId) {
-    const recipe = [...recipes, ...planRecipes].find((r) => r.id === entry.recipeId);
+    const recipe = findRecipe(data, entry.recipeId);
     const dishGrams = recipe ? recipeFacts(recipe, foods).grams : 0;
-    return recipe && dishGrams > 0 ? planRecipeStock(recipe, dishGrams, entry.grams, pantry, foods) : [];
+    return recipe && dishGrams > 0 ? planRecipeStock(recipe, dishGrams, entry.grams, data.pantry, foods) : [];
   }
   const food = entry.foodId ? foods.get(entry.foodId) : undefined;
-  const plan = food && planStock(food, entry.grams, pantry, foods);
+  const plan = food && planStock(food, entry.grams, data.pantry, foods);
   return plan ? [plan] : [];
 }
 
@@ -44,23 +45,25 @@ type Target = { date: string; mealId: string; fromStock: boolean };
 export function copyEntries(entries: Copyable[], { date, mealId, fromStock }: Target, foods: FoodIndex): string[] {
   const plans = fromStock ? planCopyStock(entries, getData(), foods) : [];
   const now = Date.now();
-  return entries.map((entry, i) => {
-    const { kcal, protein, fat, carbs, note, foodId, recipeId, grams, state } = entry;
-    return diaryActions.addEntry({
-      kcal,
-      protein,
-      fat,
-      carbs,
-      date,
-      mealId,
-      note,
-      ...(foodId && { foodId }),
-      ...(recipeId && { recipeId }),
-      ...(grams !== undefined && { grams }),
-      ...(state && { state }),
-      fromStock: toStockUse(plans[i] ?? []),
-      // The database sorts by this time, so the copies keep their order.
-      createdAt: new Date(now + i).toISOString(),
-    });
-  });
+  return batch(() =>
+    entries.map((entry, i) => {
+      const { kcal, protein, fat, carbs, note, foodId, recipeId, grams, state } = entry;
+      return diaryActions.addEntry({
+        kcal,
+        protein,
+        fat,
+        carbs,
+        date,
+        mealId,
+        note,
+        ...(foodId && { foodId }),
+        ...(recipeId && { recipeId }),
+        ...(grams !== undefined && { grams }),
+        ...(state && { state }),
+        fromStock: toStockUse(plans[i] ?? []),
+        // The database sorts by this time, so the copies keep their order.
+        createdAt: new Date(now + i).toISOString(),
+      });
+    }),
+  );
 }

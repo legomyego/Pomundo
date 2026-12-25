@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { BellOff, Circle, CircleCheck, House, MoreVertical, Search, Trash2 } from "lucide-react";
+import { AppDialog } from "@/components/layout/app-dialog";
+import { Loading } from "@/components/layout/loading";
 import { PurchaseForm } from "@/components/pantry/purchase-form";
 import { usePrice } from "@/components/pantry/use-price";
 import { AmountStep } from "@/components/scanner/amount-step";
@@ -10,7 +12,6 @@ import { FoodDialog, type FoodDialogStart } from "@/components/search/search-dia
 import { SyncStatus } from "@/components/sync/sync-status";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +29,6 @@ import { useAppData } from "@/lib/store/store";
 
 export function ShoppingView() {
   const t = useTranslations("shopping");
-  const td = useTranslations("diary");
   const price = usePrice();
   const data = useAppData();
   const foods = useFoodIndex(data);
@@ -37,7 +37,7 @@ export function ShoppingView() {
   const [picking, setPicking] = useState<FoodDialogStart | null>(null);
   const [buying, setBuying] = useState<ShoppingLine | null>(null);
 
-  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{td("loading")}</p>;
+  if (!data) return <Loading />;
 
   const name = (line: { foodId: string | null; text: string | null }) =>
     (line.foodId && foods.get(line.foodId)?.name) || line.text || t("title");
@@ -217,29 +217,27 @@ export function ShoppingView() {
         )}
       />
 
-      <Dialog open={buying !== null} onOpenChange={(open) => !open && setBuying(null)}>
-        <DialogContent closeLabel={td("close")}>
-          <DialogHeader>
-            <DialogTitle className="pr-6 leading-tight">
-              {buying && t("boughtTitle", { name: name(buying) })}
-            </DialogTitle>
-            <DialogDescription className="sr-only">{t("done")}</DialogDescription>
-          </DialogHeader>
-          {buying && buyingFood && (
-            <PurchaseForm
-              food={buyingFood}
-              resolve={() => buyingFood}
-              packageGrams={buying.own?.grams ?? buying.stock?.packageGrams ?? buying.grams}
-              neededGrams={buying.grams}
-              onBack={() => setBuying(null)}
-              onDone={() => {
-                if (buying.own) shoppingActions.setDone(buying.own, true);
-                setBuying(null);
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <AppDialog
+        open={buying !== null}
+        onClose={() => setBuying(null)}
+        title={buying && t("boughtTitle", { name: name(buying) })}
+        hint={t("done")}
+        hintHidden
+      >
+        {buying && buyingFood && (
+          <PurchaseForm
+            food={buyingFood}
+            resolve={() => buyingFood}
+            packageGrams={buying.own?.grams ?? buying.stock?.packageGrams ?? buying.grams}
+            neededGrams={buying.grams}
+            onBack={() => setBuying(null)}
+            onDone={() => {
+              if (buying.own) shoppingActions.setDone(buying.own, true);
+              setBuying(null);
+            }}
+          />
+        )}
+      </AppDialog>
     </section>
   );
 }

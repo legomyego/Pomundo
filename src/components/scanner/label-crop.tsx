@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { LabelFrame } from "@/components/scanner/label-frame";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Label } from "@/components/ui/label";
 import { cropToFrame, framePlacement, LABEL_FRAME } from "@/lib/ai/crop";
 
@@ -41,7 +42,10 @@ export function LabelCrop({ photo, onPhoto, onCancel }: Props) {
       const room = Math.max((size * scale - frame) / 2, 0);
       return Math.min(Math.max(value, -room), room);
     };
-    return { x: clamp(next.x, photo.width, clientWidth * LABEL_FRAME.width), y: clamp(next.y, photo.height, clientHeight * LABEL_FRAME.height) };
+    return {
+      x: clamp(next.x, photo.width, clientWidth * LABEL_FRAME.width),
+      y: clamp(next.y, photo.height, clientHeight * LABEL_FRAME.height),
+    };
   }
 
   function changeZoom(next: number) {
@@ -94,11 +98,7 @@ export function LabelCrop({ photo, onPhoto, onCancel }: Props) {
           onChange={(e) => changeZoom(Number(e.target.value))}
         />
       </div>
-      {failed && (
-        <p className="text-destructive text-sm" role="alert">
-          {t("badPhoto")}
-        </p>
-      )}
+      {failed && <FormError>{t("badPhoto")}</FormError>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
           {t("cancel")}

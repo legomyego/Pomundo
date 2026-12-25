@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { SignInForm } from "@/components/profile/sign-in-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { finishGoogle, isIosApp, startGoogle } from "@/lib/account/google";
@@ -59,11 +60,7 @@ export function SignInCard() {
         >
           {t("google")}
         </Button>
-        {failed && (
-          <p role="alert" className="text-destructive text-sm">
-            {t("failed")}
-          </p>
-        )}
+        {failed && <FormError>{t("failed")}</FormError>}
         {iosApp && <CodeForm />}
         <details>
           <summary className="text-primary cursor-pointer text-sm">{t("byPassword")}</summary>
@@ -107,11 +104,7 @@ function CodeForm() {
         </Button>
       </div>
       <p className="text-muted-foreground text-xs">{t("codeHint")}</p>
-      {state === "failed" && (
-        <p role="alert" className="text-destructive text-sm">
-          {t("codeFailed")}
-        </p>
-      )}
+      {state === "failed" && <FormError>{t("codeFailed")}</FormError>}
     </form>
   );
 }

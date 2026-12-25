@@ -1,6 +1,8 @@
+import { addMonths, toDateKey } from "@/lib/dates";
 import type { FoodIndex } from "@/lib/foods/all-foods";
 import { isCorrectionOf, isDish, isWater } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
+import { memoLast } from "@/lib/memo";
 import type { Recipe } from "@/lib/recipes/types";
 import type { AppData } from "@/lib/store/data";
 import { latestPrices, purchases } from "./purchases";
@@ -14,7 +16,7 @@ type Data = Pick<AppData, "pantry" | "moves">;
 export type Prices = (food: Food) => number | null;
 
 /** The food may be out of stock by now. Dry and cooked weights are converted by calories, as in planStock(). */
-export function priceList({ pantry, moves }: Data, foods: FoodIndex): Prices {
+const buildPrices = memoLast((pantry: Data["pantry"], moves: Data["moves"], foods: FoodIndex): Prices => {
   const latest = latestPrices(moves);
   const byId = new Map<string, number>();
   const byBarcode = new Map<string, number>();
@@ -39,7 +41,9 @@ export function priceList({ pantry, moves }: Data, foods: FoodIndex): Prices {
     const other = byName.get(`${food.state === "dry" ? "cooked" : "dry"}|${food.name}`);
     return other ? (other.price * food.kcal) / other.kcal : null;
   };
-}
+});
+
+export const priceList = ({ pantry, moves }: Data, foods: FoodIndex): Prices => buildPrices(pantry, moves, foods);
 
 export type DishCost = {
   cents: number;
@@ -48,7 +52,11 @@ export type DishCost = {
 };
 
 /** Cost of one serving. null = none of the products has a price. */
-export function servingCost(recipe: Pick<Recipe, "items" | "servings">, prices: Prices, foods: FoodIndex): DishCost | null {
+export function servingCost(
+  recipe: Pick<Recipe, "items" | "servings">,
+  prices: Prices,
+  foods: FoodIndex,
+): DishCost | null {
   let cents = 0;
   let known = false;
   const unpriced = new Set<string>();
@@ -83,15 +91,8 @@ export function proteinPrices({ pantry, moves }: Data, foods: FoodIndex): Protei
     .sort((a, b) => a.centsPer100Protein - b.centsPer100Protein);
 }
 
-/** YYYY-MM in local time. */
-export function monthOf(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
-export function addMonths(month: string, count: number): string {
-  const [y, m] = month.split("-").map(Number);
-  return monthOf(new Date(y, m - 1 + count, 1));
-}
+/** The month as its first day, like addMonths() in lib/dates. */
+export const monthOf = (date: Date): string => addMonths(toDateKey(date), 0);
 
 export type MonthSpending = {
   cents: number;

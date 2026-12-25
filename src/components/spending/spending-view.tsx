@@ -2,22 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { FoodName } from "@/components/diary/food-name";
+import { Loading } from "@/components/layout/loading";
 import { SectionHeader } from "@/components/layout/section-header";
+import { Stepper } from "@/components/layout/stepper";
 import { usePrice } from "@/components/pantry/use-price";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { addMonths, fromDateKey } from "@/lib/dates";
 import { useFoodIndex, type FoodIndex } from "@/lib/foods/all-foods";
-import {
-  addMonths,
-  monthOf,
-  priceList,
-  proteinPrices,
-  servingCost,
-  spendingByMonth,
-  type MonthSpending,
-} from "@/lib/pantry/cost";
+import { monthOf, priceList, proteinPrices, servingCost, spendingByMonth, type MonthSpending } from "@/lib/pantry/cost";
 import type { AppData } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
 
@@ -25,10 +20,9 @@ const SHOWN = 8;
 
 export function SpendingView() {
   const t = useTranslations("expenses");
-  const td = useTranslations("diary");
   const data = useAppData();
   const foods = useFoodIndex(data);
-  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{td("loading")}</p>;
+  if (!data) return <Loading />;
   return (
     <section className="space-y-4">
       <SectionHeader title={t("title")} />
@@ -54,35 +48,18 @@ function Months({ data, foods }: Props) {
   const first = [...months.keys()].reduce((a, b) => (a < b ? a : b), current);
   const { cents, items, unpriced } = months.get(month) ?? NOTHING;
   const before = months.get(addMonths(month, -1));
-  const name = (key: string, year = false) => {
-    const [y, m] = key.split("-").map(Number);
-    return format.dateTime(new Date(y, m - 1, 1), { month: "long", ...(year && { year: "numeric" }) });
-  };
+  const name = (day: string, year = false) =>
+    format.dateTime(fromDateKey(day), { month: "long", ...(year && { year: "numeric" }) });
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("prevMonth")}
-            disabled={month <= first}
-            onClick={() => setMonth(addMonths(month, -1))}
-          >
-            <ChevronLeft />
-          </Button>
+        <Stepper
+          back={{ label: t("prevMonth"), onClick: () => setMonth(addMonths(month, -1)), disabled: month <= first }}
+          forward={{ label: t("nextMonth"), onClick: () => setMonth(addMonths(month, 1)), disabled: month >= current }}
+        >
           <CardTitle className="first-letter:uppercase">{name(month, true)}</CardTitle>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("nextMonth")}
-            disabled={month >= current}
-            onClick={() => setMonth(addMonths(month, 1))}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
+        </Stepper>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {items.length === 0 ? (
@@ -167,7 +144,6 @@ function Servings({ data, foods }: Props) {
 
 function Protein({ data, foods }: Props) {
   const t = useTranslations("expenses");
-  const tf = useTranslations("food");
   const price = usePrice();
   const format = useFormatter();
   const list = useMemo(() => proteinPrices(data, foods), [data, foods]);
@@ -186,8 +162,7 @@ function Protein({ data, foods }: Props) {
               <li key={food.id}>
                 <div className="flex justify-between gap-3">
                   <span className="min-w-0 break-words">
-                    {food.name}
-                    {food.state && <span className="text-muted-foreground"> · {tf(`stateWeight.${food.state}`)}</span>}
+                    <FoodName name={food.name} state={food.state} />
                   </span>
                   <span className="shrink-0 tabular-nums">{price(centsPer100Protein)}</span>
                 </div>

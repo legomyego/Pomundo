@@ -6,11 +6,13 @@ import { Globe, Search } from "lucide-react";
 import { AiLeft } from "@/components/ai/ai-notice";
 import { useMacroLine } from "@/components/diary/macro-line";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { askFoodByName, useAiStatus } from "@/lib/ai/client";
 import { useOtherFoods } from "@/lib/foods/all-foods";
 import { MAX_FOOD_NAME_CHARS, type FoundFoods } from "@/lib/foods/found";
 import { searchSimilar } from "@/lib/foods/search";
 import type { Food } from "@/lib/foods/types";
+import { useStateWords } from "@/lib/foods/use-state-words";
 import { useAppData } from "@/lib/store/store";
 
 const MAX_SHOWN = 6;
@@ -33,6 +35,7 @@ type Props = {
 export function FoodFinder({ name, exceptId, onPick }: Props) {
   const t = useTranslations("scanner.finder");
   const tf = useTranslations("food");
+  const stateWords = useStateWords();
   const macroLine = useMacroLine();
   const data = useAppData();
   const catalog = useOtherFoods(data);
@@ -43,11 +46,10 @@ export function FoodFinder({ name, exceptId, onPick }: Props) {
   const entries = data?.entries;
   const similar = useMemo(() => {
     if (!open || !foods || !entries) return [];
-    const words = { raw: tf("stateWords.raw"), dry: tf("stateWords.dry"), cooked: tf("stateWords.cooked") };
-    return searchSimilar(query, { foods, entries }, catalog, words)
+    return searchSimilar(query, { foods, entries }, catalog, stateWords)
       .filter((f) => f.id !== exceptId)
       .slice(0, MAX_SHOWN);
-  }, [open, query, foods, entries, catalog, exceptId, tf]);
+  }, [stateWords, open, query, foods, entries, catalog, exceptId]);
 
   function pick(facts: FoodFacts) {
     setOpen(false);
@@ -56,7 +58,12 @@ export function FoodFinder({ name, exceptId, onPick }: Props) {
 
   if (!open) {
     return (
-      <Button type="button" variant="outline" className="h-auto min-h-9 whitespace-normal" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-auto min-h-9 whitespace-normal"
+        onClick={() => setOpen(true)}
+      >
         <Search />
         {t("open")}
       </Button>
@@ -175,11 +182,7 @@ function OnlineSearch({ name, onPick }: { name: string; onPick: (facts: FoodFact
   const problem = typeof state === "object" ? state.status : state === "idle" ? null : state;
   return (
     <>
-      {problem && (
-        <p className="text-destructive text-sm" role="alert">
-          {t(`problems.${problem}`)}
-        </p>
-      )}
+      {problem && <FormError>{t(`problems.${problem}`)}</FormError>}
       <Button type="button" variant="outline" className="h-auto min-h-9 whitespace-normal" onClick={search}>
         <Globe />
         {t("searchOnline")}

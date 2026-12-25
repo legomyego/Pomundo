@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { RecipeEditor } from "@/components/recipes/recipe-editor";
+import { Checkbox } from "@/components/ui/checkbox";
 import { replaceWithDish } from "@/lib/diary/to-dish";
 import { loadDraft, RECIPE_DRAFT, removeDraft, saveDraft } from "@/lib/drafts";
 import type { FoodIndex } from "@/lib/foods/all-foods";
@@ -80,13 +81,11 @@ export function DishEditor({ dish, foods, mealName, onClose, onSaved }: Props) {
         <div className="grid gap-2">
           <p className="text-muted-foreground text-xs">{t("more")}</p>
           <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="accent-primary mt-0.5 size-4 shrink-0"
+            <Checkbox
               checked={replace}
-              onChange={(e) => {
-                setReplace(e.target.checked);
-                saveDraft(OPEN_KEY, { ...dish, replace: e.target.checked } satisfies OpenDish);
+              onCheckedChange={(on) => {
+                setReplace(on);
+                saveDraft(OPEN_KEY, { ...dish, replace: on } satisfies OpenDish);
               }}
             />
             <span>

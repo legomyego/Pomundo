@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Trash2 } from "lucide-react";
 import { MeasurementsCard } from "@/components/body/measurements-card";
+import { Loading } from "@/components/layout/loading";
 import { NeedsDatabase } from "@/components/layout/needs-database";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncStatus } from "@/components/sync/sync-status";
@@ -14,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { SpendingCard } from "@/components/weight/spending-card";
 import { WeightChart } from "@/components/weight/weight-chart";
 import { addDays, fromDateKey } from "@/lib/dates";
-import { parseNumber } from "@/lib/numbers";
+import { formatInput, parseNumber } from "@/lib/numbers";
 import { canExtend } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
 import { weightActions } from "@/lib/weight/actions";
@@ -28,14 +29,13 @@ const MAX_KG = 400;
 
 export function WeightView() {
   const t = useTranslations("weight");
-  const td = useTranslations("diary");
   const format = useFormatter();
   const data = useAppData();
   const today = useToday();
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
   const [all, setAll] = useState(false);
 
-  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{td("loading")}</p>;
+  if (!data) return <Loading />;
   if (!canExtend(data)) {
     return (
       <section className="space-y-4">
@@ -161,7 +161,7 @@ function WeightForm({ today, last }: { today: string; last: number | null }) {
             id="weight-kg"
             inputMode="decimal"
             autoComplete="off"
-            placeholder={last === null ? undefined : String(last).replace(".", ",")}
+            placeholder={last === null ? undefined : formatInput(last)}
             value={value}
             aria-invalid={notice === "invalid" || undefined}
             onChange={(e) => {

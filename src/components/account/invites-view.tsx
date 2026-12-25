@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { Notice } from "@/components/layout/notice";
 import { SectionHeader } from "@/components/layout/section-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createInvite, deleteInvite, inviteLink, listInvites, type SignupInvite } from "@/lib/account/invites";
@@ -19,7 +21,7 @@ export function InvitesView({ policyReady }: { policyReady: boolean }) {
   return (
     <section className="space-y-4">
       <SectionHeader title={ts("invites")} />
-      {!policyReady && admin && <p className="bg-muted rounded-xl px-3 py-2 text-sm">{t("noPolicy")}</p>}
+      {!policyReady && admin && <Notice>{t("noPolicy")}</Notice>}
       {admin ? <Invites /> : <p className="text-muted-foreground text-sm">{t("onlyAdmin")}</p>}
     </section>
   );
@@ -108,11 +110,7 @@ function Invites() {
           </form>
         </CardContent>
       </Card>
-      {failed && (
-        <p role="alert" className="text-destructive text-sm">
-          {t("failed")}
-        </p>
-      )}
+      {failed && <FormError>{t("failed")}</FormError>}
       {invites && invites.length > 0 && (
         <Card className="py-1">
           <ul className="divide-y px-4">

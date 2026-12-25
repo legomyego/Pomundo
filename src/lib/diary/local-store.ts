@@ -1,6 +1,7 @@
 "use client";
 
 import { newId } from "@/lib/ids";
+import { findRecipe } from "@/lib/recipes/find";
 import { change, getData, resolveId } from "@/lib/store/store";
 import { eat, putBack, returnedUses } from "@/lib/pantry/actions";
 import { restoreReservations, spendReservations } from "@/lib/pantry/reserve";
@@ -18,7 +19,7 @@ export type DeletedEntry = { entry: DiaryEntry; returned: StockUse[]; reopened: 
 export const diaryActions = {
   /** `fromStock` is taken out of the stock at home. Returns the id of the entry. */
   addEntry({ fromStock = [], createdAt = new Date().toISOString(), ...input }: NewEntry): string {
-    const { meals, recipes, planRecipes } = getData();
+    const { meals } = getData();
     const wanted = resolveId(input.mealId);
     // The meal may have been deleted on another device while the dialog was open.
     const mealId = meals.some((m) => m.id === wanted) || meals.length === 0 ? wanted : meals[0].id;
@@ -26,7 +27,7 @@ export const diaryActions = {
     const eaten = eat(fromStock, id);
     // Templates and older entries may name a recipe deleted since; the database would refuse the entry.
     const { recipeId, ...rest } = input;
-    const known = recipeId && [...recipes, ...planRecipes].some((r) => r.id === recipeId);
+    const known = findRecipe(getData(), recipeId) !== null;
     change(
       {
         kind: "entry",
@@ -104,12 +105,11 @@ export const diaryActions = {
   deleteMeal(id: string): void {
     const mealId = resolveId(id);
     const ids = getData().entries.flatMap((e) => (e.mealId === mealId ? [e.id] : []));
-    change(
-      ...putBack(ids),
-      ...restoreReservations(ids),
-      ...reopenPlans(ids),
-      { kind: "meal", op: "delete", id: mealId },
-    );
+    change(...putBack(ids), ...restoreReservations(ids), ...reopenPlans(ids), {
+      kind: "meal",
+      op: "delete",
+      id: mealId,
+    });
   },
 
   moveMeal(from: number, to: number): void {

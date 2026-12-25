@@ -2,13 +2,16 @@
 
 import { useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createListeners } from "@/lib/browser-store";
 import { refreshCatalog } from "@/lib/foods/catalog";
 import { reportError } from "@/lib/problems/report";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { afterRefusals, rebase } from "./data";
 import { importLocalData } from "./import";
-import { readSnapshot, RemoteError, sendChanges } from "./remote";
+import { RemoteError } from "./database";
+import { readSnapshot } from "./read";
+import { sendChanges } from "./send";
 import { getData, setAliases, setData, setLocalChangeHandler, switchOwner, takeBack } from "./store";
 
 /** not_configured = no Supabase keys, everything stays in this browser. refused = a change was dropped for good. */
@@ -18,20 +21,17 @@ const READ_INTERVAL_MS = 15_000;
 const RETRY_MS = 30_000;
 
 let status: SyncStatus = isSupabaseConfigured() ? "syncing" : "not_configured";
-const listeners = new Set<() => void>();
+const { notify, subscribe } = createListeners();
 
 function setStatus(next: SyncStatus) {
   if (next === status) return;
   status = next;
-  listeners.forEach((l) => l());
+  notify();
 }
 
 export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => status,
     () => status,
   );

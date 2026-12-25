@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { StockChoice } from "@/components/diary/entry-amount";
+import { MealSelect } from "@/components/diary/meal-select";
+import { Notice } from "@/components/layout/notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,13 +16,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/select";
-import { addDays, fromDateKey, toDateKey } from "@/lib/dates";
+import { addDays, fromDateKey } from "@/lib/dates";
 import { copyEntries, planCopyStock } from "@/lib/diary/copy";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import type { StockPlan } from "@/lib/pantry/stock";
 import type { AppData } from "@/lib/store/data";
+import { useToday } from "@/lib/use-today";
 
 /** Entries of one meal on one day. */
 export type CopySource = { date: string; mealId: string; title: string; entries: DiaryEntry[] };
@@ -55,7 +57,7 @@ function CopyForm({ data, source, mealName, onClose, onOpenDay }: Props & { sour
   const ts = useTranslations("stock");
   const format = useFormatter();
   const foods = useFoodIndex(data);
-  const today = toDateKey(new Date());
+  const today = useToday();
   const [date, setDate] = useState(source.date === today ? addDays(today, 1) : today);
   const [mealId, setMealId] = useState(source.mealId);
   const [fromStock, setFromStock] = useState(true);
@@ -66,7 +68,8 @@ function CopyForm({ data, source, mealName, onClose, onOpenDay }: Props & { sour
     { key: today, label: td("today") },
     { key: addDays(today, 1), label: t("tomorrow") },
   ].filter((d) => d.key !== source.date);
-  const dayText = (key: string) => format.dateTime(fromDateKey(key), { weekday: "short", day: "numeric", month: "short" });
+  const dayText = (key: string) =>
+    format.dateTime(fromDateKey(key), { weekday: "short", day: "numeric", month: "short" });
   const stock = stockLines(planCopyStock(source.entries, data, foods));
   const samePlace = date === source.date && mealId === source.mealId;
 
@@ -82,14 +85,15 @@ function CopyForm({ data, source, mealName, onClose, onOpenDay }: Props & { sour
   return (
     <form className="grid min-w-0 gap-4" onSubmit={handleSubmit}>
       {copied && (
-        <div className="bg-muted flex items-center gap-2 rounded-md px-3 py-2 text-sm">
-          <p className="min-w-0 flex-1 break-words" role="status">
-            {t("done", { day: dayText(copied.date), meal: copied.meal })}
-          </p>
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenDay(copied.date)}>
-            {t("open")}
-          </Button>
-        </div>
+        <Notice
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenDay(copied.date)}>
+              {t("open")}
+            </Button>
+          }
+        >
+          {t("done", { day: dayText(copied.date), meal: copied.meal })}
+        </Notice>
       )}
       <div className="flex gap-2">
         {days.map((d) => (
@@ -112,13 +116,7 @@ function CopyForm({ data, source, mealName, onClose, onOpenDay }: Props & { sour
       </div>
       <div className="grid gap-2">
         <Label htmlFor="copy-meal">{t("meal")}</Label>
-        <NativeSelect id="copy-meal" value={mealId} onChange={(e) => setMealId(e.target.value)}>
-          {data.meals.map((m) => (
-            <option key={m.id} value={m.id}>
-              {mealName(m)}
-            </option>
-          ))}
-        </NativeSelect>
+        <MealSelect id="copy-meal" value={mealId} meals={data.meals} onChange={setMealId} />
       </div>
       {stock.length > 0 && (
         <StockChoice label={ts("use")} checked={fromStock} onChange={setFromStock}>

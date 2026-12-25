@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Plus, Repeat2, ShoppingCart } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
 import { useMealName } from "@/components/diary/meal-name";
+import { Loading } from "@/components/layout/loading";
 import { NeedsDatabase } from "@/components/layout/needs-database";
 import { SectionHeader } from "@/components/layout/section-header";
 import { WeekSwitch } from "@/components/layout/week-switch";
@@ -15,7 +16,7 @@ import { FoodDialog } from "@/components/search/search-dialog";
 import { SyncStatus } from "@/components/sync/sync-status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { addDays, fromDateKey, mondayOf, toDateKey } from "@/lib/dates";
+import { addDays, fromDateKey, mondayOf } from "@/lib/dates";
 import type { MealSlot } from "@/lib/diary/types";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { DEFAULT_TARGETS, sumMacros } from "@/lib/nutrition";
@@ -23,6 +24,7 @@ import { plannerActions } from "@/lib/planner/actions";
 import { canExtend } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
 import { useShopping } from "@/lib/shopping/use-shopping";
+import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
 export function PlannerView() {
@@ -35,11 +37,11 @@ export function PlannerView() {
   const data = useAppData();
   const foods = useFoodIndex(data);
   const { needs, lacks } = useShopping(data);
-  const today = toDateKey(new Date());
+  const today = useToday();
   const [monday, setMonday] = useState(() => mondayOf(today));
   const [picking, setPicking] = useState<{ date: string; meal: MealSlot } | null>(null);
 
-  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{td("loading")}</p>;
+  if (!data) return <Loading />;
   if (!canExtend(data)) {
     return (
       <section className="space-y-4">

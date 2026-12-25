@@ -8,19 +8,20 @@ const MAX_FRAMES = 15;
 const CODE_NAME = /^[A-Za-z_$][\w$.]*$/;
 
 function withoutQuoted(text: string): string {
-  return text.replace(/(^|\W)(["'`])([^"'`]*)\2/g, (whole, before: string, quote: string, inside: string, at: number) => {
-    // `invalid input syntax for type integer: "abc"`: after a colon comes the value.
-    const afterColon = /:\s*$/.test(text.slice(0, at) + before);
-    return CODE_NAME.test(inside) && !afterColon ? whole : `${before}${quote}…${quote}`;
-  });
+  return text.replace(
+    /(^|\W)(["'`])([^"'`]*)\2/g,
+    (whole, before: string, quote: string, inside: string, at: number) => {
+      // `invalid input syntax for type integer: "abc"`: after a colon comes the value.
+      const afterColon = /:\s*$/.test(text.slice(0, at) + before);
+      return CODE_NAME.test(inside) && !afterColon ? whole : `${before}${quote}…${quote}`;
+    },
+  );
 }
 
 /** Leaves the words of the browser and the database, takes out values, addresses and people's text. */
-export function redact(text: string): string {
+function redact(text: string): string {
   return withoutQuoted(
-    text
-      .replace(/\b[a-z][\w+.-]*:\/\/[^\s"'`)]+/gi, "[url]")
-      .replace(/[^\s"'`<>(),;:]+@[^\s"'`<>(),;:]+/g, "[email]"),
+    text.replace(/\b[a-z][\w+.-]*:\/\/[^\s"'`)]+/gi, "[url]").replace(/[^\s"'`<>(),;:]+@[^\s"'`<>(),;:]+/g, "[email]"),
   )
     .replace(/[^\x00-\x7F…]+(?:[\s\d.,-]*[^\x00-\x7F…]+)*/g, "…") // the app's own errors are in English
     .replace(/\d+[.,]\d+/g, "#")
@@ -47,7 +48,12 @@ export function codePlaces(error: unknown): string {
   const frames = chrome.length > 0 ? chrome : lines.filter((line) => /^[^\s@]*@\S+:\d+:\d+$/.test(line));
   return frames
     .slice(0, MAX_FRAMES)
-    .map((line) => line.replaceAll(window.location.origin, "").replace(/\?[^:\s)]*/g, "").slice(0, 250))
+    .map((line) =>
+      line
+        .replaceAll(window.location.origin, "")
+        .replace(/\?[^:\s)]*/g, "")
+        .slice(0, 250),
+    )
     .join("\n");
 }
 

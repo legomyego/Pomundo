@@ -18,9 +18,10 @@ import {
 import { SyncStatus } from "@/components/sync/sync-status";
 import { Card } from "@/components/ui/card";
 import { useAccountStatus } from "@/lib/account/status";
-import { addDays, mondayOf, toDateKey } from "@/lib/dates";
+import { addDays, mondayOf } from "@/lib/dates";
 import { DEFAULT_TARGETS } from "@/lib/nutrition";
 import { useAppData } from "@/lib/store/store";
+import { useToday } from "@/lib/use-today";
 
 const GROUPS = [
   {
@@ -59,7 +60,7 @@ export function MoreView() {
     (last, w) => (last && last.date > w.date ? last : w),
     null,
   );
-  const today = toDateKey(new Date());
+  const today = useToday();
   const weekEnd = addDays(mondayOf(today), 7);
   const planned = data?.planned.filter((p) => p.date >= today && p.date < weekEnd).length ?? 0;
   /** What is worth seeing without opening the section. */
@@ -81,19 +82,21 @@ export function MoreView() {
           </h2>
           <Card className="gap-0 py-1">
             <ul className="divide-y px-4">
-              {group.links.filter(({ key }) => key !== "invites" || admin).map(({ href, key, icon: Icon }) => (
-                <li key={key}>
-                  {/* prefetch: see bottom-nav.tsx. */}
-                  <Link href={href} prefetch className="flex min-h-13 items-center gap-3">
-                    <Icon className="text-primary size-5 shrink-0" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{t(key)}</span>
-                    {values[key] && (
-                      <span className="text-muted-foreground shrink-0 text-sm tabular-nums">{values[key]}</span>
-                    )}
-                    <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                  </Link>
-                </li>
-              ))}
+              {group.links
+                .filter(({ key }) => key !== "invites" || admin)
+                .map(({ href, key, icon: Icon }) => (
+                  <li key={key}>
+                    {/* prefetch: see bottom-nav.tsx. */}
+                    <Link href={href} prefetch className="flex min-h-13 items-center gap-3">
+                      <Icon className="text-primary size-5 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{t(key)}</span>
+                      {values[key] && (
+                        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">{values[key]}</span>
+                      )}
+                      <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
             </ul>
           </Card>
         </nav>

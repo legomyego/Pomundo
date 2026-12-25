@@ -69,7 +69,7 @@ function toKey(year: number, month: number, day: number): string | null {
 }
 
 /** 2026-12-16, 16.12.2026, "16 дек. 2026 г.". 03/04/2026 can be read two ways, so it is not accepted. */
-export function parseDate(value: string): string | null {
+function parseDate(value: string): string | null {
   const v = value.toLowerCase();
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);
   if (m) return toKey(+m[1], +m[2], +m[3]);
@@ -91,7 +91,7 @@ export function parseDate(value: string): string | null {
 }
 
 /** "1 292,5", "1292.5" and "1.292,5" are the same number. Empty or not a number = null. */
-export function parseCellNumber(value: string): number | null {
+function parseCellNumber(value: string): number | null {
   let v = value.replace(/\s/g, "");
   if (v.includes(",")) v = v.replaceAll(".", "").replace(",", ".");
   return /^\d+(\.\d+)?$/.test(v) ? Number(v) : null;
@@ -129,8 +129,12 @@ export function parseSheet(text: string): Sheet {
       parseCellNumber(cell(c)),
     );
     if (
-      kcal === null || protein === null || fat === null || carbs === null ||
-      kcal > MAX_KCAL || Math.max(protein, fat, carbs) > MAX_GRAMS
+      kcal === null ||
+      protein === null ||
+      fat === null ||
+      carbs === null ||
+      kcal > MAX_KCAL ||
+      Math.max(protein, fat, carbs) > MAX_GRAMS
     ) {
       problems.push({ row: i + 1, reason: "numbers" });
       return;

@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { MACRO_FIELDS } from "@/components/diary/macro-inputs";
+import { Loading } from "@/components/layout/loading";
 import { SectionHeader } from "@/components/layout/section-header";
 import { WeekSwitch } from "@/components/layout/week-switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,23 +16,16 @@ import { useFoodIndex } from "@/lib/foods/all-foods";
 import { DEFAULT_TARGETS } from "@/lib/nutrition";
 import type { AppData } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
+import { useToday } from "@/lib/use-today";
 import { weightTrend } from "@/lib/weight/trend";
-
-const ROWS = [
-  { key: "kcal", label: "calories", unit: "kcal" },
-  { key: "protein", label: "protein", unit: "grams" },
-  { key: "fat", label: "fat", unit: "grams" },
-  { key: "carbs", label: "carbs", unit: "grams" },
-] as const;
 
 export function WeekView() {
   const t = useTranslations("week");
-  const td = useTranslations("diary");
   const data = useAppData();
   // On a Monday there is nothing to sum up yet, so the week before is shown.
   const [monday, setMonday] = useState(() => mondayOf(addDays(toDateKey(new Date()), -1)));
 
-  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{td("loading")}</p>;
+  if (!data) return <Loading />;
   return (
     <section className="space-y-4">
       <SectionHeader title={t("title")} />
@@ -46,7 +41,7 @@ function Results({ data, monday }: { data: AppData; monday: string }) {
   const te = useTranslations("extras");
   const format = useFormatter();
   const foods = useFoodIndex(data);
-  const today = toDateKey(new Date());
+  const today = useToday();
   const { entries, recipes, planRecipes, profile } = data;
   const target = profile.targets ?? DEFAULT_TARGETS;
   const { days, counted, average, shortages } = useMemo(
@@ -88,7 +83,7 @@ function Results({ data, monday }: { data: AppData; monday: string }) {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           {average ? (
-            ROWS.map(({ key, label, unit }) => (
+            MACRO_FIELDS.map(({ key, label, unit }) => (
               <div key={key} className="space-y-1">
                 <div className="flex items-baseline justify-between">
                   <span>{td(label)}</span>
@@ -126,7 +121,7 @@ function Results({ data, monday }: { data: AppData; monday: string }) {
           </p>
           {shortages.map((s) => {
             const unit = s.key === "kcal" ? "kcal" : "grams";
-            const name = s.key === "fiber" ? te("fiber") : td(ROWS.find((r) => r.key === s.key)!.label);
+            const name = s.key === "fiber" ? te("fiber") : td(MACRO_FIELDS.find((r) => r.key === s.key)!.label);
             return (
               <p key={s.key}>
                 {t("short", { name, short: s.short, days: s.days, missing: `${n(s.missing)} ${td(unit)}` })}

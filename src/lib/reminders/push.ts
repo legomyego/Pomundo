@@ -16,7 +16,7 @@ export type ReminderSettings = {
   diaryHour?: number | null;
 };
 
-export const DEFAULT_SETTINGS: ReminderSettings = { enabled: false, weekday: null, hour: 10 };
+const DEFAULT_SETTINGS: ReminderSettings = { enabled: false, weekday: null, hour: 10 };
 
 /** The same as in the database. */
 const DIARY_HOUR = 20;

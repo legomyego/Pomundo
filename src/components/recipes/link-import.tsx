@@ -18,7 +18,7 @@ import type { PageRecipe } from "@/lib/recipes/page";
 import type { RecipeInput } from "@/lib/recipes/types";
 import type { AppData } from "@/lib/store/data";
 
-const ERRORS = ["invalid", "refused", "no_recipe", "signed_out", "unavailable"] as const;
+const ERRORS = ["invalid", "refused", "no_recipe", "signed_out", "limit", "unavailable"] as const;
 type LoadError = (typeof ERRORS)[number];
 
 /** What was typed here, and the recipe that was read. */

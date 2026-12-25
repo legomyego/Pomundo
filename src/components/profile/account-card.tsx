@@ -1,6 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { signOut } from "@/app/(app)/profile/actions";
-import { Button } from "@/components/ui/button";
+import { SignOutButton } from "@/components/account/sign-out-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SyncStatus } from "@/components/sync/sync-status";
 import { createClient } from "@/lib/supabase/server";
@@ -21,11 +20,7 @@ export async function AccountCard({ userId, email }: { userId: string; email: st
     <Card>
       <CardHeader>
         <CardTitle>{t("account")}</CardTitle>
-        <form action={signOut}>
-          <Button type="submit" variant="outline" size="sm">
-            {t("signOut")}
-          </Button>
-        </form>
+        <SignOutButton />
       </CardHeader>
       <CardContent className="space-y-1 text-sm">
         <p className="break-all">{email}</p>

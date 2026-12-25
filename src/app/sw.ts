@@ -27,6 +27,11 @@ const serwist = new Serwist({
       matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/ai/"),
       handler: new NetworkOnly(),
     },
+    {
+      // The way back from Google, once for each sign-in.
+      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/auth/"),
+      handler: new NetworkOnly(),
+    },
     ...defaultCache,
   ],
 });

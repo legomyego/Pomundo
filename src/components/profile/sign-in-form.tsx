@@ -1,25 +1,25 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { signIn, type SignInState } from "@/app/(app)/profile/actions";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { requestSync } from "@/lib/store/sync";
 
 const initialState: SignInState = { error: null, email: "" };
 
+/** With an address and a password: accounts made in the Supabase dashboard. */
 export function SignInForm() {
   const t = useTranslations("auth");
   const [state, action, pending] = useActionState(signIn, initialState);
+  const signedIn = state.error === null && state.email !== "";
+  useEffect(() => {
+    if (signedIn) void requestSync(); // The browser has to notice the new session.
+  }, [signedIn]);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("signInTitle")}</CardTitle>
-      </CardHeader>
-      <CardContent>
         <form action={action} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">{t("email")}</Label>
@@ -53,7 +53,5 @@ export function SignInForm() {
             {pending ? t("signingIn") : t("signIn")}
           </Button>
         </form>
-      </CardContent>
-    </Card>
   );
 }

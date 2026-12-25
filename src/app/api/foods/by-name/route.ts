@@ -4,6 +4,7 @@ import { aiJson, aiProblem, aiRoute, withAi } from "@/lib/ai/server";
 import type { AiAnswer } from "@/lib/ai/types";
 import { MAX_FOOD_NAME_CHARS, MAX_FOUND, type FoundFoods } from "@/lib/foods/found";
 import { searchUsda } from "@/lib/foods/usda";
+import { takeRequest } from "@/lib/limits";
 
 export const maxDuration = 60;
 
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
 
     // No AI: not set up, or out of requests for today.
     if (!parseEnglish(name)) return answer({ status: "done", translated: false, foods: [] });
+    if ((await takeRequest("food_name")) !== "ok") return answer({ status: "busy" });
     try {
       return answer({ status: "done", translated: false, foods: (await search(name)).slice(0, MAX_FOUND) });
     } catch {

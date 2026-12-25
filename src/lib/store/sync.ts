@@ -9,7 +9,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { rebase } from "./data";
 import { importLocalData } from "./import";
 import { readSnapshot, RemoteError, sendChanges } from "./remote";
-import { getData, setAliases, setData, setLocalChangeHandler, switchOwner } from "./store";
+import { getData, setAliases, setData, setLocalChangeHandler, switchOwner, takeBack } from "./store";
 
 /** not_configured = no Supabase keys, everything stays in this browser. */
 export type SyncStatus = "not_configured" | "signed_out" | "syncing" | "synced" | "offline" | "error";
@@ -51,6 +51,7 @@ async function syncOnce(): Promise<SyncStatus> {
   if (!userId) return "signed_out";
   void refreshCatalog(db);
 
+  takeBack(userId);
   const owner = getData().ownerId;
   if (owner && owner !== userId) switchOwner(userId);
   if (owner !== userId) lastRead = 0;

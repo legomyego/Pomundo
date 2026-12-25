@@ -13,7 +13,7 @@ import { emptyDraft, isComplete, type BarcodeLookup, type FoodDraft, type FoodIn
 type Step =
   | { name: "scan" }
   | { name: "searching"; code: string }
-  | { name: "failed"; code: string; busy: boolean }
+  | { name: "failed"; code: string; reason: "Busy" | "Limit" | "Failed" }
   | { name: "form"; reason: "not-found" | "incomplete" | "edit"; code: string; draft: FoodDraft; back: Step }
   | { name: "amount"; code: string; food: FoodInput };
 
@@ -50,7 +50,7 @@ export function ScanFlow({ amount }: { amount: RenderAmount }) {
     try {
       const res = await fetch(`/api/foods/barcode/${code}`, { signal: controller.signal });
       if (!res.ok) {
-        next = { name: "failed", code, busy: res.status === 503 };
+        next = { name: "failed", code, reason: res.status === 503 ? "Busy" : res.status === 429 ? "Limit" : "Failed" };
       } else {
         const lookup = (await res.json()) as BarcodeLookup;
         if (lookup.status === "not_found") {
@@ -62,7 +62,7 @@ export function ScanFlow({ amount }: { amount: RenderAmount }) {
         }
       }
     } catch {
-      next = { name: "failed", code, busy: false };
+      next = { name: "failed", code, reason: "Failed" };
     }
     if (!controller.signal.aborted) setStep(next);
   }
@@ -91,7 +91,7 @@ export function ScanFlow({ amount }: { amount: RenderAmount }) {
     case "failed":
       return (
         <>
-          <DialogDescription role="alert">{step.busy ? t("lookupBusy") : t("lookupFailed")}</DialogDescription>
+          <DialogDescription role="alert">{t(`lookup${step.reason}`)}</DialogDescription>
           <DialogFooter className="flex-wrap">
             <Button type="button" variant="outline" onClick={backToScan}>
               {t("scanAgain")}

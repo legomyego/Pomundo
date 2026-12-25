@@ -161,7 +161,8 @@
       },
       "takenUsda": "Average values filled in: “{name}”, USDA data. Your product may differ a little, and you can change the numbers.",
       "taken": "Values of your product “{name}” filled in. You can change the numbers."
-    }
+    },
+    "lookupLimit": "You have used all barcode searches for today. They will work again tomorrow; until then you can enter the values yourself."
   },
   "food": {
     "state": "Which weight is it",
@@ -294,7 +295,16 @@
     "failed": "Could not sign in. Check the connection and try again.",
     "notConfigured": "The database is not connected: fill in .env.local and restart the app.",
     "databaseError": "You are signed in, but the database does not answer. Check that the migration has been run.",
-    "noProfile": "You are signed in, but there is no profile in the database."
+    "noProfile": "You are signed in, but there is no profile in the database.",
+    "google": "Sign in with Google",
+    "byPassword": "With e-mail and password",
+    "code": "Code from the Google window",
+    "useCode": "Sign in",
+    "codeHint": "If Google showed a code after you signed in, copy it, close that window and paste it here. The code works for 5 minutes.",
+    "codeFailed": "The code is wrong or too old. Press “Sign in with Google” again.",
+    "signOutTitle": "Sign out?",
+    "signOutText": "The diary will leave this device and come back when you sign in again. Reminders will stop coming here.",
+    "signOutUnsaved": "Some entries are not saved to the database yet. They will stay on this device and be sent when you sign in here again."
   },
   "sync": {
     "not_configured": "The data is kept only in this browser for now.",
@@ -699,7 +709,8 @@
       "settings": "Settings"
     },
     "planned": "{count, plural, one {# dish} other {# dishes}}",
-    "needsAccount": "This section starts working once you sign in under <link>“Profile and targets”</link>."
+    "needsAccount": "This section starts working once you sign in under <link>“Profile and targets”</link>.",
+    "invites": "Invitations"
   },
   "weight": {
     "title": "Weight and measurements",
@@ -883,7 +894,8 @@
       "no_recipe": "There is no list of products on the page that I can read. Copy it and paste it below.",
       "signed_out": "Sign in on the Profile page first.",
       "unavailable": "The page did not open. Check the address and the connection, or paste the list below.",
-      "nothing": "No products were found in the text."
+      "nothing": "No products were found in the text.",
+      "limit": "You have used all recipe downloads for today. They will work again tomorrow; you can paste the list of products below."
     },
     "reviewHint": "Check the products and the grams. The name, the servings and the cooked weight can be corrected in the next step.",
     "seasoning": "Hardly any calories, can be left out",
@@ -1099,5 +1111,97 @@
     "saved": "Recipe “{name}” is saved.",
     "savedReplaced": "Recipe “{name}” is saved, and the foods in the diary are replaced with the dish.",
     "openRecipes": "Recipes"
+  },
+  "account": {
+    "title": "Your data",
+    "hint": "The file has everything the app stores about you: diary, weight, measurements, recipes, stock and settings.",
+    "export": "Download my data",
+    "exporting": "Preparing…",
+    "exportFailed": "Could not prepare the file. Check the internet and try again.",
+    "privacy": "Privacy policy",
+    "adminStays": "This is the administrator’s account. Nobody could invite people without it, so it can only be deleted in the Supabase dashboard.",
+    "delete": "Delete account",
+    "deleteTitle": "Delete the account and all data?",
+    "deleteText": "The diary, weight, measurements and recipes will be deleted for good. The shared stock and shopping list stay with your family, if you have one here. If you still need the data, download it first.",
+    "deleteLabel": "To confirm, type “{word}”",
+    "deleteWord": "delete",
+    "deleteFailed": "Could not delete the account. Check the internet and try again.",
+    "cancel": "Cancel",
+    "open": "Open Pomona"
+  },
+  "setup": {
+    "step": "Step {step} of {count}",
+    "failed": "Could not save. Check the internet and try again.",
+    "privacy": {
+      "title": "Before you start",
+      "hint": "Weight, measurements and food say something about your health, so we need your consent.",
+      "adult": "I am 18 or older.",
+      "agree": "I agree that Pomona stores and processes my data about food, weight, measurements and targets as described in the <link>privacy policy</link>.",
+      "withdraw": "You can withdraw your consent at any time by deleting the account in “Profile and targets”.",
+      "next": "Continue"
+    },
+    "goals": {
+      "title": "Daily targets",
+      "hint": "Type your own numbers or work them out with the formula below. You can change them later in “Profile and targets”.",
+      "next": "Next",
+      "skip": "Skip"
+    },
+    "meals": {
+      "title": "Meals",
+      "hint": "Rename them, delete what you don’t need or add your own. The order is changed in the diary.",
+      "name": "Name of the meal",
+      "remove": "Delete: {name}",
+      "add": "Add a meal",
+      "placeholder": "For example, snack",
+      "install": "To open Pomona like an app, tap Share in Safari, then “Add to Home Screen”.",
+      "back": "Back",
+      "done": "Done"
+    }
+  },
+  "invites": {
+    "for": "Who are you inviting",
+    "hint": "Only you see the name. The link works for 14 days and for one person.",
+    "create": "Create",
+    "waiting": "The link has not been used yet, valid until {date}",
+    "claimed": "Address given: {email}, not signed in yet. Valid until {date}",
+    "used": "Registered: {email}, {date}",
+    "send": "Send the link",
+    "copied": "Link copied",
+    "delete": "Delete",
+    "failed": "That did not work. Check the internet and try again.",
+    "onlyAdmin": "Only the administrator can invite people.",
+    "noPolicy": "The privacy policy does not say yet who is responsible for the data. Before inviting people, add the variables OPERATOR_NAME and OPERATOR_EMAIL in Vercel and redeploy."
+  },
+  "join": {
+    "title": "You are invited to Pomona",
+    "text": "It is a diary of food, weight and what you have at home. You need a Google account to sign in.",
+    "code": "Invitation code",
+    "email": "Your Google e-mail address",
+    "emailHint": "Only this address will be able to register with this link.",
+    "next": "Continue with Google",
+    "privacy": "Privacy policy",
+    "problems": {
+      "no_code": "This invitation has been used or is too old. Ask for a new one.",
+      "bad_email": "Check the e-mail address.",
+      "failed": "That did not work. Check the internet and try again."
+    }
+  },
+  "welcome": {
+    "text": "A diary of food, weight and what you have at home.",
+    "invited": "Registration is by invitation only for now. If you were invited, open the link you received.",
+    "privacy": "Privacy policy",
+    "deleted": "The account and all its data have been deleted.",
+    "problems": {
+      "not_invited": "There is no invitation for this Google account. Open the link you received and enter the same address you sign in with.",
+      "failed": "Could not sign in with Google. Try again."
+    }
+  },
+  "signInCode": {
+    "title": "One more step",
+    "text": "Copy the code, close this window, go back to the Pomona app and paste the code under the “Sign in with Google” button.",
+    "copy": "Copy the code",
+    "copied": "Copied",
+    "warning": "Do not send this code to anybody: it lets them into your account. It works for 5 minutes.",
+    "again": "Sign in in this window"
   }
 }

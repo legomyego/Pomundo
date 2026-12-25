@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChartColumn,
   ChevronRight,
+  MailPlus,
   MessageCircle,
   Scale,
   SunMoon,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { SyncStatus } from "@/components/sync/sync-status";
 import { Card } from "@/components/ui/card";
+import { useAccountStatus } from "@/lib/account/status";
 import { addDays, mondayOf, toDateKey } from "@/lib/dates";
 import { DEFAULT_TARGETS } from "@/lib/nutrition";
 import { useAppData } from "@/lib/store/store";
@@ -38,6 +40,7 @@ const GROUPS = [
       { href: "/look", key: "look", icon: SunMoon },
       { href: "/reminders", key: "reminders", icon: Bell },
       { href: "/family", key: "family", icon: Users },
+      { href: "/invites", key: "invites", icon: MailPlus },
     ],
   },
 ] as const;
@@ -50,6 +53,7 @@ export function MoreView() {
   const tw = useTranslations("weight");
   const format = useFormatter();
   const data = useAppData();
+  const admin = useAccountStatus(data?.ownerId ?? null)?.admin === true;
 
   const weight = data?.weights.reduce<(typeof data.weights)[number] | null>(
     (last, w) => (last && last.date > w.date ? last : w),
@@ -77,7 +81,7 @@ export function MoreView() {
           </h2>
           <Card className="gap-0 py-1">
             <ul className="divide-y px-4">
-              {group.links.map(({ href, key, icon: Icon }) => (
+              {group.links.filter(({ key }) => key !== "invites" || admin).map(({ href, key, icon: Icon }) => (
                 <li key={key}>
                   {/* prefetch: see bottom-nav.tsx. */}
                   <Link href={href} prefetch className="flex min-h-13 items-center gap-3">

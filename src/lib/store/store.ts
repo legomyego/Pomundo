@@ -10,7 +10,7 @@ import { applyChange, emptyData, enqueue, unlinkMoves, type AppData, type Change
 // The app always reads and writes this browser copy (localStorage), so it works offline.
 // sync.ts sends the changes to Supabase and brings back what other devices saved.
 
-const STORAGE_KEY = "pomona:data:v2";
+export const STORAGE_KEY = "pomona:data:v2";
 const OLD_DIARY_KEY = "pomona:diary:v1";
 const OLD_FOODS_KEY = "pomona:foods:v1";
 
@@ -112,6 +112,27 @@ export function switchOwner(ownerId: string) {
   const current = getData();
   if (current.ownerId) writeJson(`${STORAGE_KEY}:${current.ownerId}`, current);
   setData(complete(readJson(`${STORAGE_KEY}:${ownerId}`)) ?? { ...emptyData(), ownerId });
+}
+
+/** Signed out: the diary leaves the screen. Only what the database does not have yet is kept for its owner. */
+export function putAside() {
+  const current = getData();
+  if (current.ownerId) {
+    const key = `${STORAGE_KEY}:${current.ownerId}`;
+    if (current.outbox.length > 0) writeJson(key, current);
+    else window.localStorage.removeItem(key);
+  }
+  setData(emptyData());
+}
+
+/** Signed in again: brings back what putAside() kept. */
+export function takeBack(ownerId: string) {
+  const current = getData();
+  if (current.ownerId || current.entries.length > 0) return;
+  const kept = complete(readJson(`${STORAGE_KEY}:${ownerId}`));
+  if (!kept) return;
+  setData(kept);
+  window.localStorage.removeItem(`${STORAGE_KEY}:${ownerId}`);
 }
 
 function subscribe(listener: () => void) {

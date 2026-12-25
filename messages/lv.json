@@ -161,7 +161,8 @@
       },
       "takenUsda": "Ierakstītas vidējās vērtības: “{name}”, USDA dati. Jūsu produktam tās var nedaudz atšķirties, skaitļus var labot.",
       "taken": "Ierakstītas jūsu produkta “{name}” vērtības. Skaitļus var labot."
-    }
+    },
+    "lookupLimit": "Šodienas meklējumi pēc svītrkoda ir beigušies. Rīt tie atkal darbosies, bet pagaidām datus var ievadīt pašam."
   },
   "food": {
     "state": "Kādu svaru skaitām",
@@ -283,7 +284,7 @@
     "title": "Profils un norma"
   },
   "auth": {
-    "signInTitle": "Pieslēgšanās",
+    "signInTitle": "Ieeja",
     "email": "E-pasts",
     "password": "Parole",
     "signIn": "Pieslēgties",
@@ -294,7 +295,16 @@
     "failed": "Neizdevās pieslēgties. Pārbaudiet internetu un mēģiniet vēlreiz.",
     "notConfigured": "Datubāze nav pieslēgta: aizpildiet .env.local un restartējiet lietotni.",
     "databaseError": "Jūs esat pieslēdzies, bet datubāze neatbild. Pārbaudiet, vai migrācija ir izpildīta.",
-    "noProfile": "Jūs esat pieslēdzies, bet datubāzē nav profila."
+    "noProfile": "Jūs esat pieslēdzies, bet datubāzē nav profila.",
+    "google": "Ieiet ar Google",
+    "byPassword": "Ar e-pastu un paroli",
+    "code": "Kods no Google loga",
+    "useCode": "Ieiet",
+    "codeHint": "Ja pēc ieejas Google parādījās kods, nokopējiet to, aizveriet logu un ielīmējiet šeit. Kods der 5 minūtes.",
+    "codeFailed": "Kods neder vai ir novecojis. Vēlreiz nospiediet “Ieiet ar Google”.",
+    "signOutTitle": "Iziet no konta?",
+    "signOutText": "Dienasgrāmata pazudīs no šīs ierīces un atgriezīsies, kad ieiesiet vēlreiz. Atgādinājumi šeit vairs nepienāks.",
+    "signOutUnsaved": "Daļa ierakstu vēl nav saglabāta datubāzē. Tie paliks šajā ierīcē un tiks nosūtīti, kad šeit ieiesiet vēlreiz."
   },
   "sync": {
     "not_configured": "Pagaidām dati glabājas tikai šajā pārlūkā.",
@@ -699,7 +709,8 @@
       "settings": "Iestatījumi"
     },
     "planned": "{count, plural, zero {# ēdienu} one {# ēdiens} other {# ēdieni}}",
-    "needsAccount": "Sadaļa sāks darboties, kad pieslēgsieties savam kontam sadaļā <link>“Profils un norma”</link>."
+    "needsAccount": "Sadaļa sāks darboties, kad pieslēgsieties savam kontam sadaļā <link>“Profils un norma”</link>.",
+    "invites": "Ielūgumi"
   },
   "weight": {
     "title": "Svars un mērījumi",
@@ -883,7 +894,8 @@
       "no_recipe": "Lapā nav atrasts produktu saraksts, ko es protu nolasīt. Nokopējiet to un ielīmējiet zemāk.",
       "signed_out": "Vispirms pieslēdzieties profilā.",
       "unavailable": "Lapa neatvērās. Pārbaudiet adresi un internetu vai ielīmējiet sarakstu zemāk.",
-      "nothing": "Tekstā nav atrasti produkti."
+      "nothing": "Tekstā nav atrasti produkti.",
+      "limit": "Šodien recepšu ielāde pēc saites ir beigusies. Rīt tā atkal darbosies, bet produktu sarakstu var ielīmēt zemāk."
     },
     "reviewHint": "Pārbaudiet produktus un gramus. Nosaukumu, porcijas un gatavā ēdiena svaru varēsiet izlabot nākamajā solī.",
     "seasoning": "Gandrīz bez kalorijām, var nepievienot",
@@ -1099,5 +1111,97 @@
     "saved": "Recepte “{name}” saglabāta.",
     "savedReplaced": "Recepte “{name}” saglabāta, produkti dienasgrāmatā aizstāti ar ēdienu.",
     "openRecipes": "Receptes"
+  },
+  "account": {
+    "title": "Jūsu dati",
+    "hint": "Failā būs viss, ko lietotne par jums glabā: dienasgrāmata, svars, mērījumi, receptes, krājumi un iestatījumi.",
+    "export": "Lejupielādēt manus datus",
+    "exporting": "Apkopoju…",
+    "exportFailed": "Neizdevās sagatavot failu. Pārbaudiet internetu un mēģiniet vēlreiz.",
+    "privacy": "Privātuma politika",
+    "adminStays": "Šis ir administratora konts: bez tā neviens nevar ielūgt cilvēkus, tāpēc to var dzēst tikai Supabase panelī.",
+    "delete": "Dzēst kontu",
+    "deleteTitle": "Dzēst kontu un visus datus?",
+    "deleteText": "Dienasgrāmata, svars, mērījumi un receptes tiks dzēsti neatgriezeniski. Kopīgie krājumi un pirkumu saraksts paliks jūsu ģimenei, ja tāda ir. Ja dati vēl ir vajadzīgi, vispirms lejupielādējiet tos.",
+    "deleteLabel": "Lai apstiprinātu, ierakstiet “{word}”",
+    "deleteWord": "dzēst",
+    "deleteFailed": "Neizdevās izdzēst. Pārbaudiet internetu un mēģiniet vēlreiz.",
+    "cancel": "Atcelt",
+    "open": "Atvērt Pomona"
+  },
+  "setup": {
+    "step": "{step}. solis no {count}",
+    "failed": "Neizdevās saglabāt. Pārbaudiet internetu un mēģiniet vēlreiz.",
+    "privacy": {
+      "title": "Pirms sākam",
+      "hint": "Svars, mērījumi un uzturs liecina par veselību, tāpēc ir vajadzīga jūsu piekrišana.",
+      "adult": "Man ir vismaz 18 gadu.",
+      "agree": "Es piekrītu, ka Pomona glabā un apstrādā manus datus par uzturu, svaru, mērījumiem un normu tā, kā aprakstīts <link>privātuma politikā</link>.",
+      "withdraw": "Piekrišanu var atsaukt jebkurā brīdī: dzēsiet kontu sadaļā “Profils un norma”.",
+      "next": "Turpināt"
+    },
+    "goals": {
+      "title": "Dienas norma",
+      "hint": "Ierakstiet savus skaitļus vai aprēķiniet tos pēc formulas zemāk. Vēlāk normu var mainīt sadaļā “Profils un norma”.",
+      "next": "Tālāk",
+      "skip": "Izlaist"
+    },
+    "meals": {
+      "title": "Ēdienreizes",
+      "hint": "Pārdēvējiet, izdzēsiet lieko vai pievienojiet savu. Secību var mainīt dienasgrāmatā.",
+      "name": "Ēdienreizes nosaukums",
+      "remove": "Dzēst: {name}",
+      "add": "Pievienot ēdienreizi",
+      "placeholder": "Piemēram, uzkoda",
+      "install": "Lai Pomona atvērtos kā lietotne, Safari nospiediet “Kopīgot” un pēc tam “Pievienot sākuma ekrānam”.",
+      "back": "Atpakaļ",
+      "done": "Gatavs"
+    }
+  },
+  "invites": {
+    "for": "Ko ielūdzat",
+    "hint": "Vārdu redzat tikai jūs. Saite der 14 dienas un vienam cilvēkam.",
+    "create": "Izveidot",
+    "waiting": "Saite vēl nav izmantota, der līdz {date}",
+    "claimed": "Norādīts e-pasts {email}, bet ieejas vēl nav bijis. Der līdz {date}",
+    "used": "Reģistrēts konts {email}, {date}",
+    "send": "Nosūtīt saiti",
+    "copied": "Saite nokopēta",
+    "delete": "Dzēst",
+    "failed": "Neizdevās. Pārbaudiet internetu un mēģiniet vēlreiz.",
+    "onlyAdmin": "Ielūgt var tikai administrators.",
+    "noPolicy": "Privātuma politikā vēl nav norādīts, kas atbild par datiem. Pirms ielūdzat cilvēkus, pievienojiet Vercel mainīgos OPERATOR_NAME un OPERATOR_EMAIL un veiciet Redeploy."
+  },
+  "join": {
+    "title": "Jūs ielūdza uz Pomona",
+    "text": "Šī ir uztura, svara un mājas krājumu dienasgrāmata. Ieejai vajadzīgs Google konts.",
+    "code": "Ielūguma kods",
+    "email": "Jūsu Google e-pasts",
+    "emailHint": "Ar šo saiti varēs reģistrēties tikai šī adrese.",
+    "next": "Turpināt ar Google",
+    "privacy": "Privātuma politika",
+    "problems": {
+      "no_code": "Ielūgums neder: tas jau ir izmantots vai novecojis. Palūdziet jaunu.",
+      "bad_email": "Pārbaudiet e-pasta adresi.",
+      "failed": "Neizdevās. Pārbaudiet internetu un mēģiniet vēlreiz."
+    }
+  },
+  "welcome": {
+    "text": "Uztura, svara un mājas krājumu dienasgrāmata.",
+    "invited": "Pagaidām reģistrēties var tikai ar ielūgumu. Ja jūs ielūdza, atveriet atsūtīto saiti.",
+    "privacy": "Privātuma politika",
+    "deleted": "Konts un visi tā dati ir izdzēsti.",
+    "problems": {
+      "not_invited": "Šim Google kontam nav ielūguma. Atveriet atsūtīto saiti un norādiet tieši to adresi, ar kuru ieejat.",
+      "failed": "Neizdevās ieiet ar Google. Mēģiniet vēlreiz."
+    }
+  },
+  "signInCode": {
+    "title": "Atlicis viens solis",
+    "text": "Nokopējiet kodu, aizveriet šo logu, atgriezieties lietotnē Pomona un ielīmējiet kodu zem pogas “Ieiet ar Google”.",
+    "copy": "Kopēt kodu",
+    "copied": "Nokopēts",
+    "warning": "Nevienam nesūtiet šo kodu: ar to var ieiet jūsu kontā. Tas der 5 minūtes.",
+    "again": "Ieiet šajā logā"
   }
 }

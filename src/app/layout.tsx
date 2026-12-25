@@ -18,6 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t("description"),
     applicationName: t("name"),
     appleWebApp: { capable: true, title: t("name"), statusBarStyle: "default" },
+    robots: { index: false }, // Only for invited people.
     icons: { apple: "/icons/apple-touch-icon.png" },
   };
 }

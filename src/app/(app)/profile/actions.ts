@@ -24,6 +24,7 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   return { error: null, email };
 }
 
+/** Only the session. The app calls it through leaveDevice() in src/lib/account/leave.ts. */
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   // This device only: the phone stays signed in when you sign out on the computer.

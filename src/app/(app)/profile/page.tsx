@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
+import { DataCard } from "@/components/account/data-card";
+import { SignInCard } from "@/components/account/sign-in-card";
 import { AiCard } from "@/components/ai/ai-card";
 import { SectionHeader } from "@/components/layout/section-header";
 import { AccountCard } from "@/components/profile/account-card";
 import { GoalsCard } from "@/components/profile/goals-card";
-import { SignInForm } from "@/components/profile/sign-in-form";
 import { ProblemsCard } from "@/components/problems/problems-card";
 import { Button } from "@/components/ui/button";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -25,6 +26,7 @@ export default async function ProfilePage() {
         <Link href="/profile/import">{t("import.title")}</Link>
       </Button>
       {isSupabaseConfigured() && <ProblemsCard />}
+      {isSupabaseConfigured() && <DataCard />}
     </section>
   );
 }
@@ -32,6 +34,6 @@ export default async function ProfilePage() {
 async function Account() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  if (!data) return <SignInForm />;
+  if (!data) return <SignInCard />;
   return <AccountCard userId={data.claims.sub} email={data.claims.email ?? ""} />;
 }

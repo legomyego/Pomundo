@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import type { Macros } from "@/lib/nutrition";
 
-/** "520 ккал · Б 40 · Ж 12 · У 60" */
+/** "520 ккал · Б 40 Ж 12 У 60", which breaks only at the dot. */
 export function useMacroLine(): (m: Macros, digits?: number) => string {
   const t = useTranslations("diary");
   const format = useFormatter();

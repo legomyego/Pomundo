@@ -7,8 +7,8 @@
     "diary": "Diary",
     "pantry": "Pantry",
     "shopping": "Shopping",
-    "profile": "Profile",
-    "recipes": "Recipes"
+    "recipes": "Recipes",
+    "more": "More"
   },
   "diary": {
     "title": "Diary",
@@ -60,11 +60,17 @@
     "entryNotePlaceholder": "For example, salmon with noodles",
     "quickEntry": "No name",
     "kcalRequired": "Enter the calories",
-    "mealTotal": "{kcal} kcal · P {protein} · F {fat} · C {carbs}"
+    "mealTotal": "{kcal} kcal · P {protein} F {fat} C {carbs}",
+    "macros": "P {protein} F {fat} C {carbs}",
+    "addTo": "Add: {meal}",
+    "kcalLeft": "kcal left of {target}",
+    "kcalOver": "kcal over the target of {target}",
+    "eatenShare": "{percent}% of the calorie target eaten",
+    "saveRecipe": "Save as a recipe"
   },
   "copy": {
     "title": "Copy to another day",
-    "entry": "Copy the entry to another day",
+    "entry": "Copy to another day",
     "wholeMeal": "Copy to another day",
     "yesterday": "Yesterday",
     "tomorrow": "Tomorrow",
@@ -105,8 +111,8 @@
     "edit": "Correct the data",
     "source": "Data: Open Food Facts",
     "addToDiary": "Add to diary",
-    "notFoundHint": "Product {code} is not in Open Food Facts. Enter the data from the package once, and the barcode will find it from then on.",
-    "incompleteHint": "Open Food Facts lacks some values for this product. Fill them in from the package.",
+    "notFoundHint": "Product {code} is not in Open Food Facts. Enter the data from the package once, and the barcode will find it from then on. If it has no nutrition facts, find them by name.",
+    "incompleteHint": "Open Food Facts lacks some values for this product. Fill them in from the package. If it has no nutrition facts, find them by name.",
     "editHint": "Values per 100 g. The corrected product is saved to your list.",
     "name": "Name",
     "brand": "Brand",
@@ -116,7 +122,28 @@
     "back": "Back",
     "sourceUsda": "Data: USDA, average values",
     "pieces": "{n} pcs, {grams, number} g",
-    "pieceGrams": "Weight of one piece, g"
+    "pieceGrams": "Weight of one piece, g",
+    "finder": {
+      "open": "No nutrition facts on the package: find by name",
+      "needName": "Enter the name first, for example “grapes”.",
+      "choose": "Choose a similar food, and its average values will be put into the form.",
+      "notInBase": "The app has nothing similar.",
+      "cancel": "Close",
+      "searchOnline": "Search the internet",
+      "onlineHint": "The search runs in the USDA database. The AI translates the name, the numbers come from the database itself.",
+      "searching": "Searching the USDA database…",
+      "online": "Found in the USDA database:",
+      "nothingOnline": "The USDA database has nothing similar. Try a simpler name, without the variety and the country.",
+      "onlyEnglish": "The AI is not available now, so there is nobody to translate the name. Enter it in English, for example “grapes”, and search again.",
+      "problems": {
+        "busy": "The USDA database did not answer or has had too many requests. Try again later.",
+        "offline": "No internet.",
+        "signed_out": "Searching the internet works after signing in. Sign in on the Profile page.",
+        "failed": "The search did not work. Try again."
+      },
+      "takenUsda": "Average values filled in: “{name}”, USDA data. Your product may differ a little, and you can change the numbers.",
+      "taken": "Values of your product “{name}” filled in. You can change the numbers."
+    }
   },
   "food": {
     "state": "Which weight is it",
@@ -159,7 +186,8 @@
     "back": "Back to search",
     "recipes": "Recipes",
     "perServing": "Serving: {total}",
-    "cooked": "Cooked, in the pantry"
+    "cooked": "Cooked, in the pantry",
+    "createRecipe": "New dish"
   },
   "pantry": {
     "title": "Pantry",
@@ -202,7 +230,9 @@
     "somebody": "somebody else",
     "noPrice": "no price",
     "fixPrice": "Correct the price",
-    "wholePrice": "Price of the whole purchase, €"
+    "wholePrice": "Price of the whole purchase, €",
+    "attention": "Needs attention",
+    "atHome": "At home"
   },
   "shopping": {
     "title": "Shopping list",
@@ -217,8 +247,8 @@
     "outOfStock": "Out of stock",
     "bought": "Bought: {name}",
     "boughtTitle": "Bought “{name}”",
-    "unwatch": "Do not remind about {name}",
-    "delete": "Delete {name}",
+    "unwatch": "Do not remind",
+    "delete": "Delete",
     "grams": "{grams, number} g",
     "done": "Bought",
     "clear": "Clear",
@@ -226,9 +256,10 @@
     "costHint": "By the prices of your past purchases. The price is known for {known} of {total}.",
     "undo": "Back to the list: {name}",
     "forPlan": "for the plan: {dishes}",
-    "atHome": "Do not buy for the plan, it is at home: {name}",
+    "atHome": "Have it at home, skip",
     "skipped": "Not bought for the plan: {count}",
-    "buyAgain": "Put back"
+    "buyAgain": "Put back",
+    "actions": "Actions: {name}"
   },
   "profile": {
     "title": "Profile and targets"
@@ -346,7 +377,8 @@
     "amount": "How much you ate, g",
     "servingsQuick": "{n, plural, one {{n, number} serving} other {{n, number} servings}}, {grams} g",
     "servingsCount": "{n, plural, one {{n, number} serving} other {{n, number} servings}}",
-    "missing": "{count, plural, one {The data of # product is not loaded} other {The data of # products is not loaded}}, so the numbers are too low. Open the app with a connection."
+    "missing": "{count, plural, one {The data of # product is not loaded} other {The data of # products is not loaded}}, so the numbers are too low. Open the app with a connection.",
+    "portion": "Serving {grams} g"
   },
   "goals": {
     "title": "Daily targets",
@@ -435,6 +467,68 @@
     "choose": "What to choose from",
     "grams": "{grams, number} g",
     "pieces": "{n, number} pcs, {grams, number} g"
+  },
+  "restDay": {
+    "open": "Plan the rest of the day",
+    "title": "Rest of the day",
+    "hint": "Options for all the meals that are left. What is not at home goes on the shopping list.",
+    "left": "Left",
+    "meals": "For which meals",
+    "noMeals": "Choose at least one meal.",
+    "nothingLeft": "There are almost no calories left for this day.",
+    "noOptions": "No options fit: there is too little in the pantry and the diary yet. Put the day together yourself, the grams will be fitted.",
+    "onlyNear": "An exact match is not possible. This is the closest.",
+    "allHome": "Everything is at home",
+    "toBuy": "To buy: {foods}",
+    "foodGrams": "{name} {grams, number} g",
+    "pick": "Choose",
+    "own": "Put it together myself",
+    "choose": "What to choose from",
+    "atHome": "At home",
+    "usual": "You usually eat, but not at home",
+    "back": "To the options",
+    "another": "Another option",
+    "noOther": "There are no other options for this meal.",
+    "add": "Add",
+    "addTitle": "Add: {meal}",
+    "replaceTitle": "Replace: {name}",
+    "grams": "Change grams",
+    "gramsOf": "Grams: {name}",
+    "saveGrams": "Save grams",
+    "replace": "Replace",
+    "remove": "Remove",
+    "buyMore": "buy {grams, number} g",
+    "buyFoods": "buy: {foods}",
+    "fit": "Fit the grams to what is left",
+    "use": "Add",
+    "emptyMeal": "Empty so far. Add a product or take another option.",
+    "total": "Total",
+    "of": "{total} of {left}",
+    "toPlan": "To the plan",
+    "toPlanAndShop": "To the plan and shopping",
+    "toDiary": "Straight to the diary",
+    "saved": "The plan is ready.",
+    "savedShop": "{count, plural, one {The plan is ready, # product to buy.} other {The plan is ready, # products to buy.}}",
+    "openShopping": "Shopping",
+    "recipeOpen": "To the plan",
+    "recipeTitle": "To the plan: {name}",
+    "recipeHint": "What is missing at home goes on the shopping list.",
+    "day": "Day",
+    "meal": "Meal",
+    "servings": "Servings you will eat",
+    "shape": "What a meal is made of",
+    "shapeHint": "For lunch and dinner. Breakfast and snacks are put together freely.",
+    "parts": {
+      "carb": "Side",
+      "protein": "Main protein",
+      "vegetable": "Vegetables",
+      "extra": "Cheese, dairy"
+    },
+    "rules": {
+      "always": "Always",
+      "maybe": "Maybe",
+      "never": "Never"
+    }
   },
   "reminders": {
     "title": "Reminders",
@@ -533,7 +627,7 @@
     "endTitle": "Stop working with {name}?",
     "endClient": "You will no longer see this person's totals, and the plans you made for them will be deleted.",
     "endTrainer": "The trainer will no longer see your totals, and their plans will be deleted. The entries in your diary stay.",
-    "back": "Back to profile",
+    "back": "Back",
     "loading": "Loading…",
     "unavailable": "Could not open. Check the connection and that this person is still your client.",
     "planned": "Planned",
@@ -567,9 +661,8 @@
     "title": "Language"
   },
   "sections": {
-    "label": "More about eating",
-    "back": "Back to the diary",
-    "weight": "Weight",
+    "back": "Back",
+    "weight": "Weight and measurements",
     "week": "Weekly results",
     "plan": "Weekly plan",
     "checking": "Checking the database. If this does not go away, check the connection.",
@@ -577,11 +670,21 @@
     "prevWeek": "Previous week",
     "nextWeek": "Next week",
     "thisWeek": "This week",
-    "spending": "Spending",
-    "chat": "Chat"
+    "spending": "Food spending",
+    "chat": "Ask the AI",
+    "profile": "Profile and targets",
+    "look": "Appearance and language",
+    "reminders": "Reminders",
+    "family": "Family and trainer",
+    "groups": {
+      "food": "Food and weight",
+      "settings": "Settings"
+    },
+    "planned": "{count, plural, one {# dish} other {# dishes}}",
+    "needsAccount": "This section starts working once you sign in under <link>“Profile and targets”</link>."
   },
   "weight": {
-    "title": "Weight",
+    "title": "Weight and measurements",
     "value": "Weight, kg",
     "date": "Date",
     "save": "Save",
@@ -717,7 +820,6 @@
     "none": "not at home",
     "save": "To the pantry",
     "ready": "Ready to eat",
-    "bought": "Products",
     "inStock": "In the pantry",
     "left": "{n, plural, one {{n, number} serving} other {{n, number} servings}}, {grams, number} g",
     "eatIn": "Eat a serving today",
@@ -778,14 +880,16 @@
   },
   "water": {
     "title": "Water",
-    "amount": "{drunk} / {goal} ml",
+    "amount": "{drunk} of {goal} l",
     "add": "+{ml} ml",
     "undo": "Undo the last one",
     "editGoal": "Change the water goal",
     "goal": "Goal, ml a day",
     "save": "Save",
     "goalHint": "Only drinks count. An empty field brings back the usual goal.",
-    "goalInvalid": "Enter {min} to {max} ml."
+    "goalInvalid": "Enter {min} to {max} ml.",
+    "addMore": "Add {ml} ml",
+    "actions": "More water actions"
   },
   "body": {
     "title": "Measurements",
@@ -904,5 +1008,78 @@
       "unavailable": "The AI is not answering now. Try again in a minute.",
       "offline": "No internet. The AI does not work without it."
     }
+  },
+  "problems": {
+    "title": "If something does not work",
+    "hintCard": "Errors of the app are logged automatically: what broke, on which screen, the version and the device. Food, weight and AI chats are not included. Entries are deleted after 30 days.",
+    "report": "Report a problem",
+    "hint": "Describe what you were doing and what went wrong. The last screens, the app version and the browser model are sent with the text.",
+    "text": "Description of the problem",
+    "placeholder": "For example: I scan a yoghurt, the camera opens, but the code is not read",
+    "send": "Send",
+    "close": "Close",
+    "sent": "Sent, thank you.",
+    "waiting": "Saved on this device. The message will be sent once the database can be reached and you are signed in.",
+    "screenTitle": "This screen broke",
+    "screenText": "The error has been logged and your data is safe. Try to open the screen again or go to another section.",
+    "retry": "Try again"
+  },
+  "look": {
+    "title": "Appearance and language",
+    "theme": "Theme",
+    "themes": {
+      "auto": "As on the phone",
+      "light": "Light",
+      "dark": "Dark"
+    }
+  },
+  "home": {
+    "whole": "I have it at home, add to the pantry",
+    "rest": "There is some left at home, add to the pantry",
+    "unchecked": "If not ticked, it will be in the pantry under “Not at home”.",
+    "kept": "Goes into the pantry as: {food}, {state}",
+    "grams": "How much is at home, g",
+    "gramsRest": "How much is left, g",
+    "gramsOf": "{name}: how much is at home, grams",
+    "g": "g",
+    "invalid": "Enter how many grams are at home.",
+    "title": "Which of these are at home?",
+    "hint": "What you tick goes into the pantry, the rest will be there under “Not at home”. Where the package weight is unknown, the amount from the recipe is filled in: correct it if you have more.",
+    "all": "Tick all",
+    "none": "Untick all",
+    "absent": "Not at home: {count}",
+    "absentHint": "Foods from recipes, the plan and the last month of the diary. They do not go on the shopping list by themselves.",
+    "mark": "Mark what is at home",
+    "markHint": "Enter how many grams are at home. This is not a purchase and does not count as spending.",
+    "have": "At home",
+    "toShopping": "Add to the shopping list",
+    "listed": "on the shopping list",
+    "hide": "Do not show again",
+    "cancel": "Cancel",
+    "save": "To the pantry"
+  },
+  "drafts": {
+    "restored": "This is what you entered earlier and did not save.",
+    "reset": "Reset",
+    "toRecipes": "Back to recipes",
+    "recipeHint": "The draft stays on this device until you press “Save”.",
+    "unnamed": "Untitled recipe",
+    "recipe": "Draft, {count, plural, one {# food} other {# foods}}",
+    "changes": "Has unsaved changes",
+    "discardRecipe": "Delete the recipe draft?",
+    "discardChanges": "Discard the changes to the recipe?",
+    "discardText": "Everything you entered and did not save will be lost.",
+    "discard": "Delete draft"
+  },
+  "dish": {
+    "back": "To the diary",
+    "newHint": "After saving I will ask how much you ate and add the dish to “{meal}”.",
+    "replace": "Replace the foods in the diary with this dish",
+    "replaceHint": "“{meal}”: the calories eaten stay the same, and nothing is taken from the pantry twice. Remove what does not belong to the dish, it will stay in the diary on its own.",
+    "keepHint": "The foods stay in the diary as they are, and the recipe is saved separately.",
+    "more": "If you cooked more than you ate, enter the grams and servings of the whole dish.",
+    "saved": "Recipe “{name}” is saved.",
+    "savedReplaced": "Recipe “{name}” is saved, and the foods in the diary are replaced with the dish.",
+    "openRecipes": "Recipes"
   }
 }

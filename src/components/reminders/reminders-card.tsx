@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { NeedsAccount } from "@/components/layout/needs-account";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import {
@@ -36,12 +37,10 @@ export function RemindersCard() {
     };
   }, []);
 
-  if (!state || state.kind === "signed_out") return null;
+  if (!state) return null;
+  if (state.kind === "signed_out") return <NeedsAccount />;
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("title")}</CardTitle>
-      </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-muted-foreground">{t("hint")}</p>
         {state.kind === "ready" ? <Controls initial={state} /> : <p>{t(state.kind)}</p>}

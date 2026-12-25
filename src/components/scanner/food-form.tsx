@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { DraftNote } from "@/components/layout/draft-note";
+import { FoodFinder, type FoodFacts } from "@/components/scanner/food-finder";
 import { LabelReader } from "@/components/scanner/label-reader";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -9,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { kcalMismatch } from "@/lib/ai/label";
 import type { LabelFacts } from "@/lib/ai/types";
+import { useDraft } from "@/lib/drafts";
 import { FOOD_STATES, type FoodDraft, type FoodInput, type FoodState } from "@/lib/foods/types";
 import { parseNumber } from "@/lib/numbers";
 
@@ -23,6 +26,34 @@ type Nutrient = (typeof NUTRIENTS)[number]["key"];
 
 const show = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
+type Fields = {
+  name: string;
+  brand: string;
+  packageGrams: string;
+  pieceGrams: string;
+  values: Record<Nutrient, string>;
+  state: FoodState | null;
+  /** What the AI read from the label. Its sugar and salt have no fields of their own. */
+  label: LabelFacts | null;
+  /** The food whose КБЖУ were taken because the package has none. */
+  similar: FoodFacts | null;
+};
+
+const toFields = (food: FoodDraft): Fields => ({
+  name: food.name ?? "",
+  brand: food.brand ?? "",
+  packageGrams: show(food.packageGrams),
+  pieceGrams: show(food.pieceGrams ?? null),
+  values: { kcal: show(food.kcal), protein: show(food.protein), fat: show(food.fat), carbs: show(food.carbs) },
+  state: food.state ?? null,
+  label: null,
+  similar: null,
+});
+
+/** The same product opened again finds what was typed: by its id, its barcode or the name it was searched by. */
+const draftKey = (food: FoodDraft) =>
+  `food/${"id" in food ? String(food.id) : (food.barcode ?? `name:${food.name?.trim().toLowerCase() ?? ""}`)}`;
+
 type Props = {
   draft: FoodDraft;
   onSave: (food: FoodInput) => void;
@@ -34,30 +65,32 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
   const t = useTranslations("scanner");
   const td = useTranslations("diary");
   const tf = useTranslations("food");
-  const [name, setName] = useState(draft.name ?? "");
-  const [brand, setBrand] = useState(draft.brand ?? "");
-  const [packageGrams, setPackageGrams] = useState(show(draft.packageGrams));
-  const [pieceGrams, setPieceGrams] = useState(show(draft.pieceGrams ?? null));
-  const [values, setValues] = useState<Record<Nutrient, string>>({
-    kcal: show(draft.kcal),
-    protein: show(draft.protein),
-    fat: show(draft.fat),
-    carbs: show(draft.carbs),
-  });
-  const [state, setState] = useState<FoodState | null>(draft.state ?? null);
+  // The dialog closes with a touch beside it, so what was typed has to outlive it.
+  const typed = useDraft(draftKey(draft), toFields(draft));
+  const { name, brand, packageGrams, pieceGrams, values, state, label, similar } = typed.value;
+  const edit = (patch: Partial<Fields>) => typed.set((fields) => ({ ...fields, ...patch }));
   const [invalid, setInvalid] = useState(false);
-  /** What the AI read from the label. Its sugar and salt have no fields of their own. */
-  const [label, setLabel] = useState<LabelFacts | null>(null);
+
+  function fillFromSimilar(facts: FoodFacts) {
+    setInvalid(false);
+    typed.set((f) => ({
+      ...f,
+      similar: facts,
+      label: null,
+      name: f.name.trim() ? f.name : facts.name,
+      values: { kcal: show(facts.kcal), protein: show(facts.protein), fat: show(facts.fat), carbs: show(facts.carbs) },
+      state: facts.state ?? f.state,
+      pieceGrams: f.pieceGrams || show(facts.pieceGrams ?? null),
+    }));
+  }
 
   function fillFromLabel(facts: LabelFacts) {
-    setLabel(facts);
     setInvalid(false);
-    setName((typed) => typed || (facts.name ?? ""));
-    setValues((typed) => {
-      const next = { ...typed };
+    typed.set((f) => {
+      const next = { ...f.values };
       // What could not be read stays as it was.
       for (const { key } of NUTRIENTS) if (facts[key] !== null) next[key] = show(facts[key]);
-      return next;
+      return { ...f, label: facts, similar: null, name: f.name || (facts.name ?? ""), values: next };
     });
   }
 
@@ -72,10 +105,12 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
       setInvalid(true);
       return;
     }
+    typed.clear();
     onSave({
       ...draft,
-      sugar: label?.sugar ?? draft.sugar,
-      salt: label?.salt ?? draft.salt,
+      fiber: similar ? similar.fiber : draft.fiber,
+      sugar: similar ? similar.sugar : (label?.sugar ?? draft.sugar),
+      salt: similar ? similar.salt : (label?.salt ?? draft.salt),
       name: name.trim(),
       brand: brand.trim() || null,
       packageGrams: pack || null,
@@ -85,22 +120,26 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
       protein,
       fat,
       carbs,
-      source: "user",
+      // Numbers changed by hand are the user's own.
+      source: similar?.source === "usda" && NUTRIENTS.every(({ key }) => values[key] === show(similar[key])) ? "usda" : "user",
     });
   }
 
   return (
     <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+      {typed.restored && <DraftNote onReset={typed.reset} />}
       <LabelReader onRead={fillFromLabel} />
 
       <div className="grid gap-2">
         <Label htmlFor="food-name">{t("name")}</Label>
-        <Input id="food-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+        <Input id="food-name" value={name} onChange={(e) => edit({ name: e.target.value })} autoComplete="off" />
       </div>
+
+      <FoodFinder name={name} exceptId={"id" in draft ? String(draft.id) : null} onPick={fillFromSimilar} />
 
       <div className="grid gap-2">
         <Label htmlFor="food-brand">{t("brand")}</Label>
-        <Input id="food-brand" value={brand} onChange={(e) => setBrand(e.target.value)} autoComplete="off" />
+        <Input id="food-brand" value={brand} onChange={(e) => edit({ brand: e.target.value })} autoComplete="off" />
       </div>
 
       <div className="grid grid-cols-2 items-end gap-3">
@@ -110,7 +149,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
             id="food-package"
             inputMode="decimal"
             value={packageGrams}
-            onChange={(e) => setPackageGrams(e.target.value)}
+            onChange={(e) => edit({ packageGrams: e.target.value })}
             autoComplete="off"
           />
         </div>
@@ -120,7 +159,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
             id="food-piece"
             inputMode="decimal"
             value={pieceGrams}
-            onChange={(e) => setPieceGrams(e.target.value)}
+            onChange={(e) => edit({ pieceGrams: e.target.value })}
             autoComplete="off"
           />
         </div>
@@ -136,7 +175,7 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
               size="sm"
               variant={s === state ? "default" : "outline"}
               aria-pressed={s === state}
-              onClick={() => setState(s)}
+              onClick={() => edit({ state: s })}
             >
               {tf(`states.${s ?? "none"}`)}
             </Button>
@@ -155,12 +194,14 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
               id={`food-${key}`}
               inputMode="decimal"
               value={values[key]}
-              onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+              onChange={(e) => edit({ values: { ...values, [key]: e.target.value } })}
               autoComplete="off"
             />
           </div>
         ))}
       </fieldset>
+
+      {similar && <SimilarNote similar={similar} />}
 
       {label && <LabelCheck label={label} values={values} hasName={name.trim() !== ""} />}
 
@@ -180,6 +221,27 @@ export function FoodForm({ draft, onSave, onBack }: Props) {
   );
 }
 
+/** The filled numbers are below the edge of a phone screen, and they are what has to be looked at now. */
+function useScrollTo<T extends HTMLElement>(filledWith: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    // In braces: in new browsers scrollIntoView returns a promise, and React would take it for a cleanup.
+    void ref.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [filledWith]);
+  return ref;
+}
+
+/** Says where the numbers came from. */
+function SimilarNote({ similar }: { similar: FoodFacts }) {
+  const t = useTranslations("scanner.finder");
+  const ref = useScrollTo<HTMLParagraphElement>(similar);
+  return (
+    <p ref={ref} className="bg-muted scroll-mb-4 rounded-md px-3 py-2 text-sm" role="status">
+      {t(similar.source === "usda" ? "takenUsda" : "taken", { name: similar.name })}
+    </p>
+  );
+}
+
 type LabelCheckProps = { label: LabelFacts; values: Record<Nutrient, string>; hasName: boolean };
 
 /** Asks to compare the numbers with the package and points at what looks wrong. */
@@ -192,12 +254,7 @@ function LabelCheck({ label, values, hasName }: LabelCheckProps) {
   const sum = kcal === null ? null : kcalMismatch(kcal, protein ?? 0, fat ?? 0, carbs ?? 0);
   const counted = sum !== null && (empty.length === 0 || sum > kcal!) ? sum : null;
 
-  // The numbers are below the edge of a phone screen, and they are what has to be looked at now.
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // In braces: in new browsers scrollIntoView returns a promise, and React would take it for a cleanup.
-    void ref.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [label]);
+  const ref = useScrollTo<HTMLDivElement>(label);
 
   return (
     <div ref={ref} className="bg-muted scroll-mb-4 grid gap-1 rounded-md px-3 py-2 text-sm" role="status">

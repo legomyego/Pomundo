@@ -7,7 +7,10 @@ export type Macros = {
   carbs: number;
 };
 
-export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
+/** Meals of a new diary. */
+export const DEFAULT_MEALS = ["breakfast", "lunch", "dinner"] as const;
+/** Meals with a translated name. The snack was a default too, and older diaries still have it. */
+export const MEALS = [...DEFAULT_MEALS, "snack"] as const;
 export type Meal = (typeof MEALS)[number];
 
 // Used when the profile in Supabase has no targets (profiles.*_target) or is not loaded yet.

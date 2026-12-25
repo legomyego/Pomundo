@@ -27,10 +27,7 @@ export function FoodPicker({ request, onClose, onPick }: Props) {
 
   return (
     <Dialog open={request !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        closeLabel={td("close")}
-        className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 overflow-y-auto"
-      >
+      <DialogContent closeLabel={td("close")} placement="top">
         <DialogHeader>
           <DialogTitle className="pr-6 leading-tight">
             {request && t("pickTitle", { name: request.product.name })}

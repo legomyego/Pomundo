@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { useHomeStock } from "@/components/pantry/home-stock";
 import { AmountStep, type AmountContext } from "@/components/scanner/amount-step";
 import type { RecipeAmountContext } from "@/components/search/search-dialog";
 import type { FoodEntryInput } from "@/lib/diary/types";
@@ -25,6 +26,7 @@ export function FoodAmount({ resolve, onSave, ...context }: AmountContext & Save
   const [fromStock, setFromStock] = useState(true);
 
   const { food } = context;
+  const home = useHomeStock(food, "rest");
   /** A product that was just scanned has no id yet, so it cannot be in the stock. */
   const plan = (grams: number) => ("id" in food && data ? planStock(food as Food, grams, data.pantry, foods) : null);
 
@@ -34,7 +36,7 @@ export function FoodAmount({ resolve, onSave, ...context }: AmountContext & Save
       submitLabel={t("addToDiary")}
       extra={(grams) => {
         const stock = plan(grams ?? 0);
-        if (!stock) return null;
+        if (!stock) return home.question(grams);
         const { converted } = stock;
         const reserved = reservedGrams(stock.item.id, data?.reservations ?? []);
         return (
@@ -57,8 +59,11 @@ export function FoodAmount({ resolve, onSave, ...context }: AmountContext & Save
         );
       }}
       onSave={(grams) => {
+        if (!home.isReady(grams)) return;
         const saved = resolve();
         const stock = fromStock ? plan(grams) : null;
+        // After the plan: what is written down here is what is left once this was eaten.
+        home.save(saved, grams);
         onSave({
           ...macrosForGrams(saved, grams),
           note: saved.name,

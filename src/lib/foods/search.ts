@@ -106,6 +106,30 @@ export function searchFoods(
     .map((r) => r.food);
 }
 
+/**
+ * Foods whose КБЖУ may suit a product with this name. "Виноград белый Италия" is not in the base as a whole,
+ * so then a food named by any one of the words will do.
+ */
+export function searchSimilar(
+  name: string,
+  data: { foods: Food[]; entries: DiaryEntry[] },
+  catalog: CatalogFood[],
+  stateWords: StateWords,
+): Food[] {
+  const tokens = toWords(name);
+  if (tokens.length === 0) return [];
+  const exact = searchFoods(name, data, catalog, stateWords);
+  if (exact.length > 0 || tokens.length === 1) return exact;
+  const found = tokens
+    .filter((token) => token.length >= 3)
+    .flatMap((token) =>
+      searchFoods(token, data, catalog, stateWords).filter(
+        (f) => scoreToken(token, toWords(f.name).slice(0, 1), []) !== null,
+      ),
+    );
+  return [...new Map(found.map((f) => [f.id, f])).values()];
+}
+
 /** Without a query: the latest eaten or created ones. */
 export function searchRecipes(query: string, recipes: Recipe[], entries: DiaryEntry[]): Recipe[] {
   const tokens = toWords(query);

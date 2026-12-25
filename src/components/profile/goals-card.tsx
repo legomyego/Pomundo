@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { DraftNote } from "@/components/layout/draft-note";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { toDateKey } from "@/lib/dates";
+import { useDraft } from "@/lib/drafts";
 import { parseNumber, round2 } from "@/lib/numbers";
 import { DEFAULT_TARGETS, type Macros } from "@/lib/nutrition";
 import { updateProfile } from "@/lib/profile/actions";
@@ -44,9 +46,9 @@ function GoalsForm({ profile }: { profile: Profile }) {
   const t = useTranslations("goals");
   const td = useTranslations("diary");
   const saved = toFields(profile.targets ?? DEFAULT_TARGETS);
-  const [fields, setFields] = useState<Fields>(saved);
-  /** The body data the numbers were worked out from, saved together with them. */
-  const [applied, setApplied] = useState<Body | null>(null);
+  /** applied = the body data the numbers were worked out from, saved together with them. */
+  const draft = useDraft<{ fields: Fields; applied: Body | null }>("goals", { fields: saved, applied: null });
+  const { fields, applied } = draft.value;
   const [invalid, setInvalid] = useState(false);
 
   const [kcal, protein, fat, carbs] = FIELDS.map(({ key }) => parseNumber(fields[key]) ?? NaN);
@@ -57,7 +59,9 @@ function GoalsForm({ profile }: { profile: Profile }) {
     e.preventDefault();
     const valid = kcal >= 1 && kcal <= 20_000 && [protein, fat, carbs].every((v) => v >= 0 && v <= 5_000);
     setInvalid(!valid);
-    if (valid) updateProfile({ ...applied, targets: { kcal: Math.round(kcal), protein, fat, carbs } });
+    if (!valid) return;
+    draft.clear();
+    updateProfile({ ...applied, targets: { kcal: Math.round(kcal), protein, fat, carbs } });
   }
 
   return (
@@ -68,6 +72,7 @@ function GoalsForm({ profile }: { profile: Profile }) {
       <CardContent className="space-y-4">
         <form onSubmit={handleSubmit} className="space-y-3">
           <p className="text-muted-foreground text-sm">{profile.targets ? t("hint") : t("default")}</p>
+          {draft.restored && <DraftNote onReset={draft.reset} />}
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map(({ key, label, unit }) => (
               <div key={key} className="grid gap-2">
@@ -80,7 +85,7 @@ function GoalsForm({ profile }: { profile: Profile }) {
                   autoComplete="off"
                   value={fields[key]}
                   onChange={(e) => {
-                    setFields((f) => ({ ...f, [key]: e.target.value }));
+                    draft.set((d) => ({ ...d, fields: { ...d.fields, [key]: e.target.value } }));
                     setInvalid(false);
                   }}
                 />
@@ -109,10 +114,7 @@ function GoalsForm({ profile }: { profile: Profile }) {
           <summary className="text-primary cursor-pointer text-sm">{t("calculate")}</summary>
           <BodyForm
             profile={profile}
-            onApply={(norm, body) => {
-              setFields(toFields(norm));
-              setApplied(body);
-            }}
+            onApply={(norm, body) => draft.set({ fields: toFields(norm), applied: body })}
           />
         </details>
       </CardContent>
@@ -125,17 +127,18 @@ const inRange = (value: number | null, min: number, max: number) =>
 
 function BodyForm({ profile, onApply }: { profile: Profile; onApply: (norm: Macros, body: Body) => void }) {
   const t = useTranslations("goals");
-  const [body, setBody] = useState<Pick<Body, "sex" | "birthDate" | "activity" | "goal">>(profile);
-  const [height, setHeight] = useState(show(profile.heightCm));
-  const [weight, setWeight] = useState(show(profile.weightKg));
+  const { sex, birthDate, activity, goal } = profile;
+  const { value: body, set: setBody } = useDraft<
+    Pick<Body, "sex" | "birthDate" | "activity" | "goal"> & { height: string; weight: string }
+  >("goals/body", { sex, birthDate, activity, goal, height: show(profile.heightCm), weight: show(profile.weightKg) });
 
   const complete: Body = {
     sex: body.sex,
     birthDate: body.birthDate,
     activity: body.activity,
     goal: body.goal,
-    heightCm: inRange(parseNumber(height), 100, 250),
-    weightKg: inRange(parseNumber(weight), 30, 400),
+    heightCm: inRange(parseNumber(body.height), 100, 250),
+    weightKg: inRange(parseNumber(body.weight), 30, 400),
   };
   const norm = calculateNorm(complete, toDateKey(new Date()));
 
@@ -182,8 +185,8 @@ function BodyForm({ profile, onApply }: { profile: Profile; onApply: (norm: Macr
             id="body-height"
             inputMode="decimal"
             autoComplete="off"
-            value={height}
-            onChange={(e) => setHeight(e.target.value)}
+            value={body.height}
+            onChange={(e) => setBody((b) => ({ ...b, height: e.target.value }))}
           />
         </div>
         <div className="grid gap-2">
@@ -192,8 +195,8 @@ function BodyForm({ profile, onApply }: { profile: Profile; onApply: (norm: Macr
             id="body-weight"
             inputMode="decimal"
             autoComplete="off"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
+            value={body.weight}
+            onChange={(e) => setBody((b) => ({ ...b, weight: e.target.value }))}
           />
         </div>
       </div>

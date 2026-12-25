@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useFoodIndex } from "@/lib/foods/all-foods";
+import type { Food, FoodInput } from "@/lib/foods/types";
+import { parseNumber, round2 } from "@/lib/numbers";
+import { pantryActions } from "@/lib/pantry/actions";
+import { asKept, homeGuess, isUnknownAtHome, keptGrams, leftGuess } from "@/lib/pantry/at-home";
+import { useAppData } from "@/lib/store/store";
+
+export const MAX_HOME_GRAMS = 1_000_000;
+export const showGrams = (v: number | null) => (v === null ? "" : String(round2(v)).replace(".", ","));
+
+/** Grams typed by the user, null = not a usable amount. */
+export function readGrams(text: string): number | null {
+  const grams = parseNumber(text);
+  return grams !== null && grams > 0 && grams <= MAX_HOME_GRAMS ? grams : null;
+}
+
+/**
+ * The question whether a food that is being added is at home. It is asked only when the stock has none of it.
+ * whole = everything that is at home, rest = what is left after the amount was eaten.
+ */
+export function useHomeStock(food: FoodInput, ask: "whole" | "rest") {
+  const t = useTranslations("home");
+  const tf = useTranslations("food");
+  const data = useAppData();
+  const foods = useFoodIndex(data);
+  const [checked, setChecked] = useState(false);
+  /** null = not touched, the suggested amount is shown. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+
+  const asked = data !== null && isUnknownAtHome(food, data.pantry, foods);
+  const kept = asKept(food, foods);
+
+  function text(grams: number | null): string {
+    if (typed !== null) return typed;
+    const same = grams === null ? null : keptGrams(food, kept, grams);
+    return showGrams(ask === "whole" ? homeGuess(kept, same) : leftGuess(kept, same));
+  }
+
+  return {
+    question: (grams: number | null) =>
+      asked && (
+        <div className="grid gap-2">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-primary mt-0.5 size-4 shrink-0"
+              checked={checked}
+              onChange={(e) => {
+                setChecked(e.target.checked);
+                setInvalid(false);
+              }}
+            />
+            <span>
+              {t(ask)}
+              <span className="text-muted-foreground block text-xs">
+                {checked && kept !== food && kept.state
+                  ? t("kept", { food: kept.name, state: tf(`stateWeight.${kept.state}`) })
+                  : !checked && t("unchecked")}
+              </span>
+            </span>
+          </label>
+          {checked && (
+            <div className="grid gap-2 pl-6">
+              <Label htmlFor="home-grams">{t(ask === "whole" ? "grams" : "gramsRest")}</Label>
+              <Input
+                id="home-grams"
+                inputMode="decimal"
+                autoComplete="off"
+                value={text(grams)}
+                aria-invalid={invalid || undefined}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  setInvalid(false);
+                }}
+              />
+              {invalid && (
+                <p className="text-destructive text-sm" role="alert">
+                  {t("invalid")}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      ),
+
+    /** false = ticked, but without a usable amount. */
+    isReady(grams: number | null): boolean {
+      const ready = !asked || !checked || readGrams(text(grams)) !== null;
+      setInvalid(!ready);
+      return ready;
+    },
+
+    /** `saved` is the same food with its id. */
+    save(saved: Food, grams: number | null): void {
+      const amount = readGrams(text(grams));
+      if (asked && checked && amount !== null) pantryActions.have([{ food: asKept(saved, foods), grams: amount }], foods);
+    },
+  };
+}

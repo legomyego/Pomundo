@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   DndContext,
@@ -20,43 +21,65 @@ import { CopyDialog, type CopySource } from "@/components/diary/copy-dialog";
 import { DayExtras } from "@/components/diary/day-extras";
 import { DaySummary } from "@/components/diary/day-summary";
 import { DeleteMealDialog } from "@/components/diary/delete-meal-dialog";
+import { DishEditor, loadOpenDish, newDish, type OpenDish } from "@/components/diary/dish-editor";
 import { MealCard } from "@/components/diary/meal-card";
 import { useMealName } from "@/components/diary/meal-name";
 import { FoodAmount, RecipeAmount } from "@/components/diary/entry-amount";
 import { WaterCard } from "@/components/diary/water-card";
-import { SectionLinks } from "@/components/layout/section-links";
-import { DayPlanCard } from "@/components/planner/day-plan-card";
+import { PlannedInMeal } from "@/components/planner/planned-in-meal";
 import { FoodDialog, type FoodDialogStart } from "@/components/search/search-dialog";
+import { DayDialog } from "@/components/suggest/day-dialog";
 import { SuggestDialog } from "@/components/suggest/suggest-dialog";
 import { SyncStatus } from "@/components/sync/sync-status";
 import { TemplatesDialog, type TemplatePlace } from "@/components/templates/templates-dialog";
 import { PlanCard } from "@/components/trainer/plan-card";
 import { diaryActions, type DeletedEntry } from "@/lib/diary/local-store";
+import { recipeFromEntries } from "@/lib/diary/to-dish";
 import type { DiaryEntry, FoodEntryInput, MealSlot } from "@/lib/diary/types";
 import { addDays, fromDateKey } from "@/lib/dates";
 import { DEFAULT_TARGETS, deviation, sumMacros } from "@/lib/nutrition";
 import { useFoodIndex } from "@/lib/foods/all-foods";
-import { useAppData } from "@/lib/store/store";
+import { useShopping } from "@/lib/shopping/use-shopping";
+import type { Recipe } from "@/lib/recipes/types";
+import { canExtend, type AppData } from "@/lib/store/data";
+import { resolveId, useAppData } from "@/lib/store/store";
 import { addAgain } from "@/lib/templates/actions";
 import type { TemplateItem } from "@/lib/templates/types";
 import { useToday } from "@/lib/use-today";
 
 export function DiaryView() {
   const t = useTranslations("diary");
+  const data = useAppData();
+  if (!data) return <p className="text-muted-foreground py-8 text-center text-sm">{t("loading")}</p>;
+  // Another account has other drafts.
+  return <Diary key={data.ownerId} state={data} />;
+}
+
+function Diary({ state }: { state: AppData }) {
+  const t = useTranslations("diary");
   const ts = useTranslations("search");
   const tg = useTranslations("suggest");
+  const tr = useTranslations("restDay");
   const tt = useTranslations("templates");
+  const td = useTranslations("dish");
   const format = useFormatter();
-  const state = useAppData();
   const foods = useFoodIndex(state);
+  const { lacks } = useShopping(state);
   const today = useToday();
   /** null = today, whatever day it is by now. */
   const [otherDay, setOtherDay] = useState<string | null>(null);
   const date = otherDay ?? today;
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [picking, setPicking] = useState<{ meal: MealSlot; start: FoodDialogStart } | null>(null);
+  /** recipe = a dish that was just made and now needs the amount. */
+  const [picking, setPicking] = useState<{ meal: MealSlot; start: FoodDialogStart; recipe?: Recipe } | null>(null);
+  /** The dish being made here. It is still open after a change of the tab. */
+  const [dish, setDish] = useState<OpenDish | null>(loadOpenDish);
+  /** The recipe just made of a meal. */
+  const [dishSaved, setDishSaved] = useState<{ date: string; name: string; replaced: boolean } | null>(null);
   const [addingTo, setAddingTo] = useState<MealSlot | null>(null);
   const [suggesting, setSuggesting] = useState(false);
+  /** The day just planned, and how many products it needs from the shop. */
+  const [planned, setPlanned] = useState<{ date: string; toBuy: number } | null>(null);
   const [copying, setCopying] = useState<CopySource | null>(null);
   /** mealId = null: templates of the whole day. */
   const [templates, setTemplates] = useState<(TemplatePlace & { mealId: string | null }) | null>(null);
@@ -73,18 +96,44 @@ export function DiaryView() {
 
   const mealName = useMealName();
 
-  if (!state) {
-    return <p className="text-muted-foreground py-8 text-center text-sm">{t("loading")}</p>;
+  if (dish) {
+    const meal = state.meals.find((m) => m.id === resolveId(dish.mealId)) ?? state.meals[0];
+    const close = () => {
+      setDate(dish.date);
+      setDish(null);
+    };
+    return (
+      <DishEditor
+        dish={dish}
+        foods={foods}
+        mealName={meal ? mealName(meal) : ""}
+        onClose={close}
+        onSaved={(recipe, replaced) => {
+          close();
+          if (dish.entryIds.length > 0) setDishSaved({ date: dish.date, name: recipe.name, replaced });
+          else if (meal) setPicking({ meal, start: "search", recipe });
+        }}
+      />
+    );
   }
 
   const dayEntries = state.entries.filter((e) => e.date === date);
   const eaten = sumMacros(dayEntries);
   const before = state.entries.filter((e) => e.date === addDays(date, -1));
   const target = state.profile.targets ?? DEFAULT_TARGETS;
+  // A day that is over, or a database without the plan, leaves only one meal at a time out of the stock.
+  const canPlan = date >= today && canExtend(state);
 
   function setDate(day: string) {
     setOtherDay(day === today ? null : day);
     setDeleted(null);
+    setDishSaved(null);
+  }
+
+  /** null = nothing in the meal to make a recipe of. */
+  function recipeSaver(meal: MealSlot, entries: DiaryEntry[]) {
+    const start = recipeFromEntries(entries, foods, state);
+    return start && (() => setDish(newDish({ date, mealId: meal.id, start, entryIds: entries.map((e) => e.id) })));
   }
 
   function saveEntry(entry: FoodEntryInput) {
@@ -98,7 +147,7 @@ export function DiaryView() {
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
-    if (!state || !over || active.id === over.id) return;
+    if (!over || active.id === over.id) return;
     const from = state.meals.findIndex((m) => m.id === active.id);
     const to = state.meals.findIndex((m) => m.id === over.id);
     diaryActions.moveMeal(from, to);
@@ -106,35 +155,37 @@ export function DiaryView() {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-center justify-between">
-        <Button variant="ghost" size="icon" aria-label={t("prevDay")} onClick={() => setDate(addDays(date, -1))}>
-          <ChevronLeft />
-        </Button>
-        <button type="button" className="text-center" onClick={() => setDate(today)}>
-          <h1 className="text-xl font-semibold">
-            {date === today
-              ? t("today")
-              : format.dateTime(fromDateKey(date), { weekday: "long" }).replace(/^./, (c) => c.toUpperCase())}
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            {format.dateTime(fromDateKey(date), { day: "numeric", month: "long", year: "numeric" })}
-          </p>
-        </button>
-        <Button variant="ghost" size="icon" aria-label={t("nextDay")} onClick={() => setDate(addDays(date, 1))}>
-          <ChevronRight />
-        </Button>
-      </header>
-
-      <DaySummary eaten={eaten} target={target}>
+      <DaySummary
+        eaten={eaten}
+        target={target}
+        header={
+          <header className="flex items-center justify-between">
+            <Button variant="ghost" size="icon" aria-label={t("prevDay")} onClick={() => setDate(addDays(date, -1))}>
+              <ChevronLeft />
+            </Button>
+            <button type="button" className="text-center" onClick={() => setDate(today)}>
+              <h1 className="text-xl font-bold">
+                {date === today
+                  ? t("today")
+                  : format.dateTime(fromDateKey(date), { weekday: "long" }).replace(/^./, (c) => c.toUpperCase())}
+              </h1>
+              <p className="text-hero-muted text-sm">
+                {format.dateTime(fromDateKey(date), { day: "numeric", month: "long", year: "numeric" })}
+              </p>
+            </button>
+            <Button variant="ghost" size="icon" aria-label={t("nextDay")} onClick={() => setDate(addDays(date, 1))}>
+              <ChevronRight />
+            </Button>
+          </header>
+        }
+      >
         <DayExtras data={state} entries={dayEntries} targetKcal={target.kcal} />
       </DaySummary>
 
       <WaterCard data={state} date={date} />
 
-      <SectionLinks />
-
       {added?.date === date && (
-        <div className="bg-muted flex items-center gap-2 rounded-md px-3 py-2 text-sm">
+        <div className="bg-muted flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
           <p className="min-w-0 flex-1 break-words" role="status">
             {tt("added", { name: added.text })}
           </p>
@@ -151,8 +202,20 @@ export function DiaryView() {
         </div>
       )}
 
+      {dishSaved?.date === date && (
+        <div className="bg-muted flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
+          <p className="min-w-0 flex-1 break-words" role="status">
+            {td(dishSaved.replaced ? "savedReplaced" : "saved", { name: dishSaved.name })}
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/recipes" prefetch>
+              {td("openRecipes")}
+            </Link>
+          </Button>
+        </div>
+      )}
+
       <PlanCard data={state} date={date} />
-      <DayPlanCard data={state} date={date} mealName={mealName} />
 
       {dayEntries.length === 0 && before.length > 0 && (
         <Button variant="outline" className="w-full" onClick={() => fill(before, null, tt("sameDay"))}>
@@ -163,8 +226,23 @@ export function DiaryView() {
 
       <Button variant="outline" className="w-full" onClick={() => setSuggesting(true)}>
         <Sparkles />
-        {tg("open")}
+        {canPlan ? tr("open") : tg("open")}
       </Button>
+
+      {planned?.date === date && (
+        <div className="bg-muted flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
+          <p className="min-w-0 flex-1 break-words" role="status">
+            {planned.toBuy > 0 ? tr("savedShop", { count: planned.toBuy }) : tr("saved")}
+          </p>
+          {planned.toBuy > 0 && (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/shopping" prefetch>
+                {tr("openShopping")}
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
 
       <DndContext
         sensors={sensors}
@@ -199,6 +277,10 @@ export function DiaryView() {
                     entries: dayEntries.filter((e) => e.mealId === meal.id),
                   })
                 }
+                onSaveRecipe={recipeSaver(
+                  meal,
+                  dayEntries.filter((e) => e.mealId === meal.id),
+                )}
                 onTemplates={() =>
                   setTemplates({
                     kind: "meal",
@@ -207,6 +289,7 @@ export function DiaryView() {
                     entries: dayEntries.filter((e) => e.mealId === meal.id),
                   })
                 }
+                planned={<PlannedInMeal data={state} date={date} mealId={meal.id} foods={foods} lacks={lacks} />}
                 quickAdd={
                   <QuickAdd
                     before={before.filter((e) => e.mealId === meal.id)}
@@ -228,7 +311,7 @@ export function DiaryView() {
                 onDeleteEntry={(id) => setDeleted(diaryActions.deleteEntry(id))}
                 deleted={
                   deleted?.entry.date === date && deleted.entry.mealId === meal.id ? (
-                    <div className="bg-muted mb-2 flex items-center gap-2 rounded-md px-3 py-2 text-sm">
+                    <div className="bg-muted mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
                       <p className="min-w-0 flex-1 break-words" role="status">
                         {t("entryDeleted", { name: deleted.entry.note ?? t("quickEntry") })}
                       </p>
@@ -268,19 +351,37 @@ export function DiaryView() {
 
       <FoodDialog
         start={picking?.start ?? null}
+        recipe={picking?.recipe}
         onClose={() => setPicking(null)}
         title={picking ? ts("title", { meal: mealName(picking.meal) }) : ""}
         withCooked
         amount={(context) => <FoodAmount {...context} onSave={saveEntry} />}
         recipeAmount={(context) => <RecipeAmount {...context} onSave={saveEntry} />}
+        onCreateRecipe={(name) => {
+          if (!picking) return;
+          const start = name ? { name, servings: 1, totalGrams: null, notes: null, items: [] } : null;
+          setDish(newDish({ date, mealId: picking.meal.id, start, entryIds: [] }));
+          setPicking(null);
+        }}
         onQuickEntry={() => {
           setAddingTo(picking?.meal ?? null);
           setPicking(null);
         }}
       />
 
+      <DayDialog
+        open={suggesting && canPlan}
+        onClose={() => setSuggesting(false)}
+        data={state}
+        foods={foods}
+        date={date}
+        target={target}
+        mealName={mealName}
+        onPlanned={(toBuy) => setPlanned({ date, toBuy })}
+      />
+
       <SuggestDialog
-        open={suggesting}
+        open={suggesting && !canPlan}
         onClose={() => setSuggesting(false)}
         date={date}
         left={deviation(target, eaten)}

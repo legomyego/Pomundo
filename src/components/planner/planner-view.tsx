@@ -34,7 +34,7 @@ export function PlannerView() {
   const mealName = useMealName();
   const data = useAppData();
   const foods = useFoodIndex(data);
-  const { needs } = useShopping(data);
+  const { needs, lacks } = useShopping(data);
   const today = toDateKey(new Date());
   const [monday, setMonday] = useState(() => mondayOf(today));
   const [picking, setPicking] = useState<{ date: string; meal: MealSlot } | null>(null);
@@ -116,7 +116,7 @@ export function PlannerView() {
                     {items
                       .filter((p) => p.mealId === meal.id)
                       .map((item) => (
-                        <PlannedLine key={item.id} item={item} foods={foods} canDelete />
+                        <PlannedLine key={item.id} item={item} foods={foods} lacks={lacks} canDelete />
                       ))}
                   </ul>
                 </section>

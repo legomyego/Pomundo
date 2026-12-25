@@ -1,10 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Check, GlassWater, Pencil, Undo2 } from "lucide-react";
+import { Check, MoreVertical, Pencil, Plus, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { waterActions } from "@/lib/body/actions";
@@ -12,64 +18,81 @@ import { MAX_GOAL_ML, MIN_GOAL_ML, waterGoal } from "@/lib/body/water";
 import { parseNumber } from "@/lib/numbers";
 import { canTrack, type AppData } from "@/lib/store/data";
 
-const PORTIONS = [200, 300, 500];
+const PORTIONS = [200, 300];
+/** A bottle: in the menu, there is no room for it in the row. */
+const BIG_PORTION = 500;
 
 /** Water of the day. Hidden while the database has no place for it. */
 export function WaterCard({ data, date }: { data: AppData; date: string }) {
   const t = useTranslations("water");
   const format = useFormatter();
   const [editing, setEditing] = useState(false);
+  // The menu keeps the focus while it is open, so the field for the goal appears after it has closed.
+  const editAfterMenu = useRef(false);
   if (!canTrack(data)) return null;
 
   const drunk = data.water.reduce((sum, w) => (w.date === date ? sum + w.ml : sum), 0);
   const goal = waterGoal(data.profile);
+  const liters = (ml: number) => format.number(ml / 1000, { maximumFractionDigits: 2 });
   return (
-    <Card>
-      <CardContent className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2 text-sm">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <GlassWater className="size-4" aria-hidden />
-              {t("title")}
+    <Card className="py-2.5">
+      <CardContent className="space-y-2 pr-2">
+        <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1 space-y-1.5 pr-1.5">
+            <h2 className="flex justify-between gap-2 text-sm">
+              <span className="font-semibold">{t("title")}</span>
+              <span className="text-muted-foreground whitespace-nowrap tabular-nums">
+                {t("amount", { drunk: liters(drunk), goal: liters(goal) })}
+              </span>
             </h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-1 font-normal tabular-nums"
-              aria-label={t("editGoal")}
-              onClick={() => setEditing(!editing)}
-            >
-              {t("amount", { drunk: format.number(drunk), goal: format.number(goal) })}
-              <Pencil className="size-3" />
-            </Button>
+            <Progress value={(drunk / goal) * 100} aria-label={t("title")} />
           </div>
-          <Progress value={(drunk / goal) * 100} aria-label={t("title")} />
-        </div>
-        {editing && <GoalForm goal={goal} onDone={() => setEditing(false)} />}
-        <div className="flex gap-2">
           {PORTIONS.map((ml) => (
             <Button
               key={ml}
               variant="outline"
               size="sm"
-              className="flex-1 px-1"
+              aria-label={t("add", { ml })}
               onClick={() => waterActions.drink(date, ml)}
             >
-              {t("add", { ml })}
+              +{ml}
             </Button>
           ))}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={t("undo")}
-            title={t("undo")}
-            disabled={drunk === 0}
-            onClick={() => waterActions.undo(date)}
-          >
-            <Undo2 />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="w-8" aria-label={t("actions")}>
+                <MoreVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              onCloseAutoFocus={(e) => {
+                if (!editAfterMenu.current) return;
+                editAfterMenu.current = false;
+                e.preventDefault();
+                setEditing(true);
+              }}
+            >
+              <DropdownMenuItem onSelect={() => waterActions.drink(date, BIG_PORTION)}>
+                <Plus />
+                {t("addMore", { ml: BIG_PORTION })}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={drunk === 0} onSelect={() => waterActions.undo(date)}>
+                <Undo2 />
+                {t("undo")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  editAfterMenu.current = true;
+                }}
+              >
+                <Pencil />
+                {t("editGoal")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
+        {editing && <GoalForm goal={goal} onDone={() => setEditing(false)} />}
       </CardContent>
     </Card>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { reportError } from "@/lib/problems/report";
+import type { FoundFoods } from "@/lib/foods/found";
 import type { AiAnswer, AiProblem, AiStatus, AiUsage } from "./types";
 
 // What the browser knows about the AI: whether it can be used and how many free requests are left.
@@ -56,15 +58,24 @@ async function ask<T>(url: string, init: RequestInit): Promise<Asked<T>> {
   try {
     const res = await fetch(url, { method: "POST", ...init });
     answer = (await res.json()) as AiAnswer<T>;
-  } catch {
+  } catch (e) {
+    reportError("ai", e, url);
     return { error: navigator.onLine ? "unavailable" : "offline", usage: null };
   }
   if (answer.usage && status) setAiStatus({ ...status, usage: answer.usage });
+  if ("error" in answer && answer.error === "unavailable") reportError("ai", new Error("unavailable"), url);
   return "result" in answer ? answer : { error: answer.error, usage: answer.usage };
 }
 
 export const askAboutLabel = <T>(photo: Blob, signal: AbortSignal) =>
   ask<T>("/api/ai/label", { body: photo, headers: { "Content-Type": "image/jpeg" }, signal });
+
+export const askFoodByName = (name: string, locale: string, signal: AbortSignal) =>
+  ask<FoundFoods>("/api/foods/by-name", {
+    body: JSON.stringify({ name, locale }),
+    headers: { "Content-Type": "application/json" },
+    signal,
+  });
 
 export const askChat = (body: { turns: unknown; context: string }) =>
   ask<string>("/api/ai/chat", { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });

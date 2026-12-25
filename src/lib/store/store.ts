@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import type { Food } from "@/lib/foods/types";
 import type { Macros } from "@/lib/nutrition";
+import { reportError } from "@/lib/problems/report";
 import { applyChange, emptyData, enqueue, unlinkMoves, type AppData, type Change } from "./data";
 
 // The app always reads and writes this browser copy (localStorage), so it works offline.
@@ -32,7 +33,8 @@ function writeJson(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
     return true;
-  } catch {
+  } catch (e) {
+    reportError("storage", e);
     return false; // Storage full or blocked (private mode): keep working in memory.
   }
 }

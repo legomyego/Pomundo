@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { diaryActions } from "@/lib/diary/local-store";
 import type { MealSlot } from "@/lib/diary/types";
+import { removeDraft, useDraft } from "@/lib/drafts";
 import { useCatalog } from "@/lib/foods/catalog";
 import type { Food } from "@/lib/foods/types";
 import { parseNumber } from "@/lib/numbers";
@@ -50,11 +51,29 @@ function defaultSlot(label: string, meals: MealSlot[], names: string[]): string 
   return (meals[byName] ?? meals[byNumber] ?? meals[meals.length - 1]).id;
 }
 
+const CHOICES_DRAFT = "import/choices";
+
 export function ImportView() {
   const t = useTranslations("import");
   const td = useTranslations("diary");
   const data = useAppData();
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      {data ? (
+        <Import key={data.ownerId} data={data} />
+      ) : (
+        <p className="text-muted-foreground text-sm">{td("loading")}</p>
+      )}
+    </section>
+  );
+}
+
+function Import({ data }: { data: AppData }) {
+  const t = useTranslations("import");
+  // An object, because an empty draft is no draft.
+  const draft = useDraft<{ sheet: Sheet | null }>("import", { sheet: null });
+  const { sheet } = draft.value;
   const [added, setAdded] = useState<{ meals: number; entryIds: string[] } | null>(null);
   const [undone, setUndone] = useState(false);
 
@@ -63,7 +82,14 @@ export function ImportView() {
     diaryActions.importEntries(all);
     setAdded({ meals: entries.length, entryIds: all.map((e) => e.id) });
     setUndone(false);
+    draft.clear();
+    removeDraft(CHOICES_DRAFT);
     window.scrollTo({ top: 0 });
+  }
+
+  function reset() {
+    removeDraft(CHOICES_DRAFT);
+    draft.set({ sheet: null });
   }
 
   function undo() {
@@ -74,15 +100,13 @@ export function ImportView() {
   }
 
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
-      {!data && <p className="text-muted-foreground text-sm">{td("loading")}</p>}
+    <>
       {undone && (
         <p className="text-sm" role="status">
           {t("undone")}
         </p>
       )}
-      {data && added && (
+      {added && (
         <Card>
           <CardHeader>
             <CardTitle role="status">{t("done", { count: added.meals })}</CardTitle>
@@ -101,16 +125,24 @@ export function ImportView() {
           </CardContent>
         </Card>
       )}
-      {data && !added && !sheet && <SourceCard onRead={setSheet} />}
+      {!added && !sheet && <SourceCard onRead={(sheet) => draft.set({ sheet })} />}
       {/* Stays mounted after the import, so that undoing it brings back the linked products. */}
-      {data && sheet && (
+      {sheet && (
         <div hidden={added !== null}>
-          <Review data={data} sheet={sheet} onReset={() => setSheet(null)} onAdd={addMeals} />
+          <Review data={data} sheet={sheet} onReset={reset} onAdd={addMeals} />
         </div>
       )}
-    </section>
+    </>
   );
 }
+
+type Choices = {
+  /** null = not linked on purpose. */
+  picks: Record<string, Food | null>;
+  unitGrams: Record<string, string>;
+  slots: Record<string, string>;
+  toggled: Record<string, boolean>;
+};
 
 type ReviewProps = {
   data: AppData;
@@ -124,11 +156,11 @@ function Review({ data, sheet, onReset, onAdd }: ReviewProps) {
   const tf = useTranslations("food");
   const catalog = useCatalog();
   const syncStatus = useSyncStatus();
-  /** What the user decided; the rest is matched by name. null = not linked on purpose. */
-  const [picks, setPicks] = useState<Record<string, Food | null>>({});
-  const [unitGrams, setUnitGrams] = useState<Record<string, string>>({});
-  const [slots, setSlots] = useState<Record<string, string>>({});
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  /** What the user decided; the rest is matched by name. */
+  const choices = useDraft<Choices>(CHOICES_DRAFT, { picks: {}, unitGrams: {}, slots: {}, toggled: {} });
+  const { picks, unitGrams, slots, toggled } = choices.value;
+  const choose = <K extends keyof Choices>(kind: K, key: string, value: Choices[K][string]) =>
+    choices.set((all) => ({ ...all, [kind]: { ...all[kind], [key]: value } }));
   const [picking, setPicking] = useState<PickRequest | null>(null);
 
   const meals = useMemo(() => {
@@ -233,7 +265,7 @@ function Review({ data, sheet, onReset, onAdd }: ReviewProps) {
                   id={`slot-${i}`}
                   className="border-input bg-background h-9 w-1/2 rounded-md border px-2 text-sm"
                   value={slotOf(label)}
-                  onChange={(e) => setSlots((s) => ({ ...s, [label]: e.target.value }))}
+                  onChange={(e) => choose("slots", label, e.target.value)}
                 >
                   {data.meals.map((m, j) => (
                     <option key={m.id} value={m.id}>
@@ -250,14 +282,14 @@ function Review({ data, sheet, onReset, onAdd }: ReviewProps) {
       {products.length > 0 && (
         <ProductList
           rows={productRows}
-          onLink={(p, food) => setPicks((s) => ({ ...s, [p.key]: food }))}
+          onLink={(p, food) => choose("picks", p.key, food)}
           onSearch={(product) => setPicking({ product, estimate: null })}
           onCreate={(product, estimate) => setPicking({ product, estimate })}
-          onUnitGrams={(p, value) => setUnitGrams((s) => ({ ...s, [p.key]: value }))}
+          onUnitGrams={(p, value) => choose("unitGrams", p.key, value)}
         />
       )}
 
-      <MealList rows={mealRows} onToggle={(key, on) => setToggled((s) => ({ ...s, [key]: on }))} />
+      <MealList rows={mealRows} onToggle={(key, on) => choose("toggled", key, on)} />
 
       {syncStatus === "signed_out" ? (
         <p className="text-sm">
@@ -285,7 +317,7 @@ function Review({ data, sheet, onReset, onAdd }: ReviewProps) {
       <FoodPicker
         request={picking}
         onClose={() => setPicking(null)}
-        onPick={(product, food) => setPicks((s) => ({ ...s, [product.key]: food }))}
+        onPick={(product, food) => choose("picks", product.key, food)}
       />
     </div>
   );

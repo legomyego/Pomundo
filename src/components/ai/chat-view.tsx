@@ -14,6 +14,7 @@ import { askChat, isTired, useAiStatus } from "@/lib/ai/client";
 import { buildContext } from "@/lib/ai/context";
 import { resolveProposal, splitAnswer } from "@/lib/ai/proposal";
 import { MAX_QUESTION_CHARS, type AiStatus } from "@/lib/ai/types";
+import { useDraft } from "@/lib/drafts";
 import { useFoodIndex, useOtherFoods } from "@/lib/foods/all-foods";
 import { newId } from "@/lib/ids";
 import type { AppData } from "@/lib/store/data";
@@ -55,7 +56,7 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
   const foods = useFoodIndex(data);
   const catalog = useOtherFoods(data);
   const [exchanges, setExchanges] = useState(() => loadExchanges(data.ownerId));
-  const [draft, setDraft] = useState("");
+  const { value: draft, set: setDraft } = useDraft("chat", "");
   const [asking, setAsking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);

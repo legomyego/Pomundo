@@ -38,7 +38,7 @@ export function CopyDialog({ source, onClose, ...props }: Props) {
   const t = useTranslations("copy");
   return (
     <Dialog open={source !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription className="line-clamp-3 break-words">{source?.title}</DialogDescription>

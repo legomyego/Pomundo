@@ -6,7 +6,7 @@ import type { Recipe, RecipeInput } from "./types";
 
 export const recipeActions = {
   /** Diary entries keep the КБЖУ they were written with. */
-  save(input: RecipeInput, id: string | null): void {
+  save(input: RecipeInput, id: string | null): Recipe {
     const existing = id ? getData().recipes.find((r) => r.id === id) : undefined;
     const recipe: Recipe = {
       ...input,
@@ -14,6 +14,7 @@ export const recipeActions = {
       createdAt: existing?.createdAt ?? new Date().toISOString(),
     };
     change({ kind: "recipe", op: "put", value: recipe });
+    return recipe;
   },
 
   delete(id: string): void {

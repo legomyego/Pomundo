@@ -1,12 +1,12 @@
 import type { MealSlot } from "@/lib/diary/types";
-import type { Meal } from "@/lib/nutrition";
+import { DEFAULT_MEALS, type Meal } from "@/lib/nutrition";
 import { pantryItemId } from "@/lib/pantry/ids";
 import type { Profile } from "@/lib/profile/types";
 import { measurementId } from "@/lib/body/measurements";
 import { weightId } from "@/lib/weight/ids";
 import { enqueue, PROFILE_ID, rebase, type AppData, type Change, type PendingChange, type Snapshot } from "./data";
 
-/** Names that handle_new_user() in supabase/migrations gives to the meals of a new user. */
+/** Names that handle_new_user() in supabase/migrations gives to the meals of a new user, and gave to the snack before. */
 export const DATABASE_MEAL_NAMES: Record<Meal, string> = {
   breakfast: "Завтрак",
   lunch: "Обед",
@@ -20,9 +20,9 @@ export function databaseMealName(meal: MealSlot): string {
 
 const normalize = (name: string) => name.trim().toLowerCase();
 
-/** Nothing but the four meals created at sign-up. */
+/** Nothing but the three meals created at sign-up. */
 function isUntouched(server: Snapshot): boolean {
-  const defaults = Object.values(DATABASE_MEAL_NAMES);
+  const defaults = DEFAULT_MEALS.map((key) => DATABASE_MEAL_NAMES[key]);
   return (
     server.entries.length === 0 &&
     server.foods.length === 0 &&

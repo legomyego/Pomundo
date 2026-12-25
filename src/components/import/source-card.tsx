@@ -6,19 +6,23 @@ import { FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { useDraft } from "@/lib/drafts";
 import { parseSheet, type Sheet } from "@/lib/sheet-import/table";
 
 /** Takes the table as a CSV file or as cells copied from a spreadsheet. */
 export function SourceCard({ onRead }: { onRead: (sheet: Sheet) => void }) {
   const t = useTranslations("import");
   const fileInput = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  const { value: text, set: setText, clear } = useDraft("import/text", "");
   const [error, setError] = useState<"nothingFound" | "fileFailed" | null>(null);
 
   function read(source: string) {
     const sheet = parseSheet(source);
     if (sheet.meals.length === 0) setError("nothingFound");
-    else onRead(sheet);
+    else {
+      clear();
+      onRead(sheet);
+    }
   }
 
   async function readFile(file: File | undefined) {

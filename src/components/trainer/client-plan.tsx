@@ -49,7 +49,7 @@ export function ClientPlan({ clientId }: { clientId: string }) {
 
   return (
     <section className="space-y-4">
-      <Link href="/profile" className="text-primary text-sm underline underline-offset-4">
+      <Link href="/family" prefetch className="text-primary text-sm underline underline-offset-4">
         {t("back")}
       </Link>
       {client === undefined && <p className="text-muted-foreground text-sm">{t("loading")}</p>}

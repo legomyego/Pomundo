@@ -1,5 +1,5 @@
 import { newId } from "@/lib/ids";
-import { MEALS } from "@/lib/nutrition";
+import { DEFAULT_MEALS } from "@/lib/nutrition";
 import type { Measurement, WaterEntry } from "@/lib/body/types";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import type { Food } from "@/lib/foods/types";
@@ -108,7 +108,7 @@ export function emptyData(): AppData {
   return {
     version: 2,
     ownerId: null,
-    meals: MEALS.map((key, position) => ({ id: newId(), key, name: null, position })),
+    meals: DEFAULT_MEALS.map((key, position) => ({ id: newId(), key, name: null, position })),
     entries: [],
     foods: [],
     recipes: [],

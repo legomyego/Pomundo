@@ -4,7 +4,21 @@ import { useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, GripVertical, MoreVertical, Pencil, Plus, ScanBarcode, Trash2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookmarkPlus,
+  Check,
+  CookingPot,
+  Copy,
+  GripVertical,
+  MoreVertical,
+  Pencil,
+  Plus,
+  ScanBarcode,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -15,6 +29,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { RowMenu } from "@/components/ui/row-menu";
+import { useMacroLine } from "@/components/diary/macro-line";
 import type { DiaryEntry } from "@/lib/diary/types";
 import { sumMacros } from "@/lib/nutrition";
 import { cn } from "@/lib/utils";
@@ -36,8 +52,12 @@ type Props = {
   onScan: () => void;
   onCopy: () => void;
   onTemplates: () => void;
+  /** null = there are no products to make a recipe of. */
+  onSaveRecipe: (() => void) | null;
   /** Shown in an empty meal: ways to fill it with one tap. */
   quickAdd?: React.ReactNode;
+  /** The plan for this meal that is not eaten yet. */
+  planned?: React.ReactNode;
   onCopyEntry: (entry: DiaryEntry) => void;
   onDeleteEntry: (id: string) => void;
   /** Shown after an entry of this meal was deleted: a way to bring it back. */
@@ -51,6 +71,7 @@ export function MealCard(props: Props) {
   const tt = useTranslations("templates");
   const tf = useTranslations("food");
   const format = useFormatter();
+  const line = useMacroLine();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
   });
@@ -59,7 +80,6 @@ export function MealCard(props: Props) {
   const skipFocusReturn = useRef(false);
 
   const n = (v: number) => format.number(v, { maximumFractionDigits: 0 });
-  const total = sumMacros(entries);
 
   function save() {
     if (draft.trim()) props.onRename(draft);
@@ -70,9 +90,9 @@ export function MealCard(props: Props) {
     <Card
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("gap-3", isDragging && "relative z-10 opacity-90 shadow-lg")}
+      className={cn("gap-2 py-3", isDragging && "relative z-10 opacity-90 shadow-lg")}
     >
-      <CardHeader className="gap-1 pl-1">
+      <CardHeader className="gap-0 pr-2 pl-1">
         <button
           ref={setActivatorNodeRef}
           type="button"
@@ -101,7 +121,6 @@ export function MealCard(props: Props) {
               }}
               onFocus={(e) => e.currentTarget.select()}
               aria-label={t("mealName")}
-              className="h-8"
             />
             <Button type="submit" variant="ghost" size="icon" aria-label={t("save")}>
               <Check />
@@ -113,14 +132,22 @@ export function MealCard(props: Props) {
         ) : (
           <>
             <div className="min-w-0 flex-1">
-              <CardTitle className="truncate">{name}</CardTitle>
+              <CardTitle className="truncate leading-tight">{name}</CardTitle>
+              {entries.length > 0 && (
+                <p className="text-muted-foreground truncate text-xs tabular-nums">{line(sumMacros(entries))}</p>
+              )}
             </div>
             <Button variant="ghost" size="icon" aria-label={t("scan")} onClick={props.onScan}>
               <ScanBarcode className="size-5" />
             </Button>
-            <Button variant="ghost" size="sm" onClick={props.onAddEntry}>
-              <Plus />
-              {t("add")}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-primary"
+              aria-label={t("addTo", { meal: name })}
+              onClick={props.onAddEntry}
+            >
+              <Plus className="size-5" />
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -150,6 +177,10 @@ export function MealCard(props: Props) {
                 <DropdownMenuItem disabled={entries.length === 0} onSelect={props.onCopy}>
                   <Copy />
                   {tc("wholeMeal")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!props.onSaveRecipe} onSelect={() => props.onSaveRecipe?.()}>
+                  <CookingPot />
+                  {t("saveRecipe")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={props.onTemplates}>
                   <BookmarkPlus />
@@ -182,50 +213,41 @@ export function MealCard(props: Props) {
             {props.quickAdd}
           </div>
         ) : (
-          <>
-            <p className="text-muted-foreground text-xs tabular-nums">
-              {t("mealTotal", {
-                kcal: n(total.kcal),
-                protein: n(total.protein),
-                fat: n(total.fat),
-                carbs: n(total.carbs),
-              })}
-            </p>
-            <ul className="divide-y">
-              {entries.map((e) => (
-                <li key={e.id} className="flex items-center gap-2 py-2 text-sm">
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-4 break-words">{e.note ?? t("quickEntry")}</p>
-                    <p className="text-muted-foreground text-xs tabular-nums">
+          <ul className="divide-y">
+            {entries.map((e) => (
+              <li key={e.id}>
+                <RowMenu
+                  items={
+                    <>
+                      <DropdownMenuItem onSelect={() => props.onCopyEntry(e)}>
+                        <Copy />
+                        {tc("entry")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" onSelect={() => props.onDeleteEntry(e.id)}>
+                        <Trash2 />
+                        {t("deleteEntry")}
+                      </DropdownMenuItem>
+                    </>
+                  }
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 break-words">{e.note ?? t("quickEntry")}</span>
+                    <span className="text-muted-foreground block text-xs tabular-nums">
                       {e.grams !== undefined &&
                         `${n(e.grams)} ${t("grams")}${e.state ? ` (${tf(`stateWeight.${e.state}`)})` : ""} · `}
-                      {t("mealTotal", { kcal: n(e.kcal), protein: n(e.protein), fat: n(e.fat), carbs: n(e.carbs) })}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    aria-label={tc("entry")}
-                    title={tc("entry")}
-                    onClick={() => props.onCopyEntry(e)}
-                  >
-                    <Copy />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    aria-label={t("deleteEntry")}
-                    onClick={() => props.onDeleteEntry(e.id)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </>
+                      {t("macros", { protein: n(e.protein), fat: n(e.fat), carbs: n(e.carbs) })}
+                    </span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    <span className="font-semibold">{n(e.kcal)}</span>{" "}
+                    <span className="text-muted-foreground text-xs">{t("kcal")}</span>
+                  </span>
+                </RowMenu>
+              </li>
+            ))}
+          </ul>
         )}
+        {props.planned}
       </CardContent>
     </Card>
   );

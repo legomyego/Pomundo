@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { refreshCatalog } from "@/lib/foods/catalog";
+import { reportError } from "@/lib/problems/report";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { rebase } from "./data";
@@ -116,7 +117,10 @@ async function run(): Promise<void> {
     } while (again);
   } catch (e) {
     const offline = !navigator.onLine || (e instanceof RemoteError && e.isOffline);
-    if (!offline) console.error("Sync failed:", e);
+    if (!offline) {
+      console.error("Sync failed:", e);
+      reportError("sync", e);
+    }
     setStatus(offline ? "offline" : "error");
     retryTimer = setTimeout(requestSync, RETRY_MS);
   }

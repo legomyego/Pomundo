@@ -14,7 +14,6 @@ import { findStateVariants } from "@/lib/foods/search";
 import { emptyDraft, type Food, type FoodDraft } from "@/lib/foods/types";
 import type { Recipe } from "@/lib/recipes/types";
 import { useAppData } from "@/lib/store/store";
-import { cn } from "@/lib/utils";
 
 type Step =
   | { name: "search" }
@@ -31,6 +30,10 @@ type FlowProps = {
   /** Set where a recipe can be chosen as well as a food. */
   recipeAmount?: (context: RecipeAmountContext) => React.ReactNode;
   onQuickEntry?: () => void;
+  /** Set where a dish that has no recipe yet can be made. `name` is what was typed in the search. */
+  onCreateRecipe?: (name: string) => void;
+  /** Asks for the amount of this dish at once. */
+  recipe?: Recipe;
   /** Offer the dishes cooked for several days too. */
   withCooked?: boolean;
 };
@@ -60,11 +63,7 @@ function FoodDialogContent({ start, title, ...flow }: FlowProps & { start: FoodD
   return (
     <DialogContent
       closeLabel={td("close")}
-      className={cn(
-        "max-h-[calc(100dvh-2rem)] overflow-y-auto",
-        // At the top of the screen, so that the phone keyboard does not cover the results.
-        mode === "search" && "top-4 translate-y-0",
-      )}
+      placement={mode === "search" ? "top" : "center"}
       // Focusing the digits field would open the keyboard over the camera.
       onOpenAutoFocus={(e) => start === "scan" && e.preventDefault()}
     >
@@ -76,13 +75,21 @@ function FoodDialogContent({ start, title, ...flow }: FlowProps & { start: FoodD
   );
 }
 
-function SearchFlow({ amount, recipeAmount, onScan, onQuickEntry, withCooked }: FlowProps & { onScan: () => void }) {
+function SearchFlow({
+  amount,
+  recipeAmount,
+  onScan,
+  onQuickEntry,
+  onCreateRecipe,
+  recipe,
+  withCooked,
+}: FlowProps & { onScan: () => void }) {
   const t = useTranslations("search");
   const ts = useTranslations("scanner");
   const data = useAppData();
   const foods = useFoodIndex(data);
   const catalog = useOtherFoods(data);
-  const [step, setStep] = useState<Step>({ name: "search" });
+  const [step, setStep] = useState<Step>(recipe ? { name: "recipe", recipe } : { name: "search" });
   const [query, setQuery] = useState("");
 
   if (!data) return null;
@@ -116,6 +123,7 @@ function SearchFlow({ amount, recipeAmount, onScan, onQuickEntry, withCooked }: 
               })
             }
             onScan={onScan}
+            onCreateRecipe={onCreateRecipe && (() => onCreateRecipe(query.trim()))}
             onQuickEntry={onQuickEntry}
           />
         </>

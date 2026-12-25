@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { useHomeStock } from "@/components/pantry/home-stock";
 import { AmountStep, type AmountContext } from "@/components/scanner/amount-step";
 import type { RecipeAmountContext } from "@/components/search/search-dialog";
 import { Label } from "@/components/ui/label";
@@ -18,12 +19,16 @@ type Save = { onSave: (dish: Dish) => void };
 
 export function PlanFoodAmount({ resolve, onSave, ...context }: AmountContext & Save) {
   const t = useTranslations("planner");
+  const home = useHomeStock(context.food, "whole");
   return (
     <AmountStep
       {...context}
       submitLabel={t("toPlan")}
+      extra={home.question}
       onSave={(grams) => {
+        if (!home.isReady(grams)) return;
         const food = resolve();
+        home.save(food, grams);
         onSave({
           ...macrosForGrams(food, grams),
           name: food.name,

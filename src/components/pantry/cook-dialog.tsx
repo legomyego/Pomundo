@@ -51,7 +51,6 @@ export function CookDialog({ open, onClose, ...props }: Props) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         closeLabel={td("close")}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>

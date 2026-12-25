@@ -1,54 +1,71 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { DayFruit } from "@/components/diary/day-fruit";
 import { deviation, type Macros } from "@/lib/nutrition";
-import { cn } from "@/lib/utils";
 
-const ROWS = [
-  { key: "kcal", label: "calories", unit: "kcal" },
-  { key: "protein", label: "protein", unit: "grams" },
-  { key: "fat", label: "fat", unit: "grams" },
-  { key: "carbs", label: "carbs", unit: "grams" },
-] as const;
+const ROWS = ["protein", "fat", "carbs"] as const;
 
-export function DaySummary({ eaten, target, children }: { eaten: Macros; target: Macros; children?: ReactNode }) {
+/** The components inside use the common colour names; on the green field they need lighter ones. */
+const ON_HERO = {
+  "--muted-foreground": "var(--hero-muted)",
+  "--primary": "var(--fruit)",
+  "--destructive": "var(--fruit)",
+} as CSSProperties;
+
+type Props = {
+  eaten: Macros;
+  target: Macros;
+  /** The date with its arrows. */
+  header: ReactNode;
+  children?: ReactNode;
+};
+
+/** The top of the diary: what is left for the day. Reaches the edges of the screen. */
+export function DaySummary({ eaten, target, header, children }: Props) {
   const t = useTranslations("diary");
   const format = useFormatter();
-  const diff = deviation(eaten, target);
   const n = (v: number) => format.number(v, { maximumFractionDigits: 0 });
-  const signed = (v: number) => {
-    const r = Math.round(v);
-    return r > 0 ? `+${n(r)}` : r < 0 ? `−${n(-r)}` : "0";
-  };
+  const share = (key: keyof Macros) => (target[key] > 0 ? eaten[key] / target[key] : 0);
+  const over = deviation(eaten, target);
+  const kcalOver = Math.round(over.kcal);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("summary")}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {ROWS.map(({ key, label, unit }) => (
-          <div key={key} className="space-y-1">
-            <div className="flex items-baseline justify-between text-sm">
-              <span>{t(label)}</span>
-              <span className="tabular-nums">
-                {n(eaten[key])} / {n(target[key])} {t(unit)}
-                <span
-                  className={cn("ml-2", Math.round(diff[key]) > 0 ? "text-destructive" : "text-muted-foreground")}
-                  title={t("deviation")}
-                >
-                  ({signed(diff[key])})
+    <section
+      className="bg-hero text-hero-foreground -mx-4 -mt-[max(1rem,env(safe-area-inset-top))] space-y-4 rounded-b-[1.75rem] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-5"
+      style={ON_HERO}
+      aria-label={t("summary")}
+    >
+      {header}
+      <div className="flex items-center gap-4">
+        <DayFruit share={share("kcal")} label={t("eatenShare", { percent: n(share("kcal") * 100) })} />
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <p>
+            <span className="block text-[2.125rem] leading-none font-bold">{n(Math.abs(kcalOver))}</span>
+            <span className="text-hero-muted block pt-1 text-sm tabular-nums">
+              {t(kcalOver > 0 ? "kcalOver" : "kcalLeft", { target: n(target.kcal) })}
+            </span>
+          </p>
+          {ROWS.map((key) => (
+            <div key={key} className="space-y-1">
+              <div className="flex justify-between gap-2 text-[0.8125rem]">
+                <span className="truncate">{t(key)}</span>
+                <span className="text-hero-muted whitespace-nowrap tabular-nums">
+                  {n(eaten[key])} / {n(target[key])} {t("grams")}
+                  {Math.round(over[key]) > 0 && (
+                    <span className="text-fruit font-semibold"> +{n(Math.round(over[key]))}</span>
+                  )}
                 </span>
-              </span>
+              </div>
+              <div className="bg-hero-foreground/20 h-1.5 overflow-hidden rounded-full" aria-hidden>
+                <div className="bg-fruit h-full rounded-full" style={{ width: `${Math.min(share(key), 1) * 100}%` }} />
+              </div>
             </div>
-            <Progress value={(eaten[key] / target[key]) * 100} aria-label={t(label)} />
-          </div>
-        ))}
-        {children}
-      </CardContent>
-    </Card>
+          ))}
+        </div>
+      </div>
+      {children}
+    </section>
   );
 }

@@ -26,6 +26,9 @@ export function isRemoved(item: PantryItem): boolean {
   return item.gramsLeft === 0 && item.lowThresholdGrams === 0;
 }
 
+/** remove() leaves no package, unlike "never remind" chosen for a food that is still used. */
+export const wasTakenOff = (item: PantryItem) => item.lowThresholdGrams === 0 && item.packageGrams === null;
+
 /** Cents per gram in the latest purchase with a price. */
 export function pricePerGram(itemId: string, moves: PantryMove[]): number | null {
   return latestPrices(moves.filter((m) => m.itemId === itemId)).get(itemId) ?? null;

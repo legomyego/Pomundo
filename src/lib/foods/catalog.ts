@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { reportError } from "@/lib/problems/report";
 import { readSharedFoods } from "@/lib/store/remote";
 import type { CatalogFood } from "./types";
 
@@ -46,6 +47,7 @@ export async function refreshCatalog(db: SupabaseClient): Promise<void> {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(catalog));
   } catch (e) {
     console.warn("Shared foods were not updated:", e);
+    reportError("catalog", e);
   }
 }
 

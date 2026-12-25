@@ -2,14 +2,21 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { BellOff, Circle, CircleCheck, House, Search, Trash2 } from "lucide-react";
+import { BellOff, Circle, CircleCheck, House, MoreVertical, Search, Trash2 } from "lucide-react";
 import { PurchaseForm } from "@/components/pantry/purchase-form";
 import { usePrice } from "@/components/pantry/use-price";
 import { AmountStep } from "@/components/scanner/amount-step";
 import { FoodDialog, type FoodDialogStart } from "@/components/search/search-dialog";
 import { SyncStatus } from "@/components/sync/sync-status";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { pantryActions } from "@/lib/pantry/actions";
@@ -46,7 +53,7 @@ export function ShoppingView() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <h1 className="text-2xl font-bold">{t("title")}</h1>
 
       <div className="space-y-2">
         <form
@@ -78,65 +85,64 @@ export function ShoppingView() {
         <p className="text-muted-foreground text-sm">{t("empty")}</p>
       ) : (
         <>
-          <ul className="divide-y">
-            {lines.map((line) => (
-              <li key={line.key} className="flex items-center gap-2 py-2">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("bought", { name: name(line) })}
-                  onClick={() => check(line)}
-                >
-                  <Circle className="text-muted-foreground size-5" />
-                </Button>
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="break-words">{name(line)}</p>
-                  <p className="text-muted-foreground text-xs tabular-nums">
-                    {[
-                      line.grams !== null && t("grams", { grams: line.grams }),
-                      line.costCents !== null && price(line.costCents),
-                      !line.own &&
-                        line.low &&
-                        (line.stock!.gramsLeft > 0 ? t("runsLow", { grams: line.stock!.gramsLeft }) : t("outOfStock")),
-                      line.dishes.length > 0 && t("forPlan", { dishes: line.dishes.join(", ") }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-                {line.own ? (
+          <Card className="gap-0 py-1">
+            <ul className="divide-y">
+              {lines.map((line) => (
+                <li key={line.key} className="flex items-center gap-1 px-2 py-2">
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={t("delete", { name: name(line) })}
-                    onClick={() => shoppingActions.delete([line.own!.id])}
+                    aria-label={t("bought", { name: name(line) })}
+                    onClick={() => check(line)}
                   >
-                    <Trash2 />
+                    <Circle className="text-muted-foreground size-5" />
                   </Button>
-                ) : line.dishes.length > 0 ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("atHome", { name: name(line) })}
-                    title={t("atHome", { name: name(line) })}
-                    onClick={() => setNotBuying(line.foodId!, true)}
-                  >
-                    <House />
-                  </Button>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("unwatch", { name: name(line) })}
-                    title={t("unwatch", { name: name(line) })}
-                    onClick={() => pantryActions.setThreshold(line.stock!, 0)}
-                  >
-                    <BellOff />
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+                  <div className="min-w-0 flex-1 text-sm">
+                    <p className="break-words">{name(line)}</p>
+                    <p className="text-muted-foreground line-clamp-2 text-xs tabular-nums">
+                      {[
+                        line.grams !== null && t("grams", { grams: line.grams }),
+                        line.costCents !== null && price(line.costCents),
+                        !line.own &&
+                          line.low &&
+                          (line.stock!.gramsLeft > 0
+                            ? t("runsLow", { grams: line.stock!.gramsLeft })
+                            : t("outOfStock")),
+                        line.dishes.length > 0 && t("forPlan", { dishes: line.dishes.join(", ") }),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" aria-label={t("actions", { name: name(line) })}>
+                        <MoreVertical />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {line.own ? (
+                        <DropdownMenuItem variant="destructive" onSelect={() => shoppingActions.delete([line.own!.id])}>
+                          <Trash2 />
+                          {t("delete")}
+                        </DropdownMenuItem>
+                      ) : line.dishes.length > 0 ? (
+                        <DropdownMenuItem onSelect={() => setNotBuying(line.foodId!, true)}>
+                          <House />
+                          {t("atHome")}
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem onSelect={() => pantryActions.setThreshold(line.stock!, 0)}>
+                          <BellOff />
+                          {t("unwatch")}
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              ))}
+            </ul>
+          </Card>
           {priced.length > 0 && (
             <div className="text-sm">
               <p className="font-medium tabular-nums">
@@ -224,6 +230,7 @@ export function ShoppingView() {
               food={buyingFood}
               resolve={() => buyingFood}
               packageGrams={buying.own?.grams ?? buying.stock?.packageGrams ?? buying.grams}
+              neededGrams={buying.grams}
               onBack={() => setBuying(null)}
               onDone={() => {
                 if (buying.own) shoppingActions.setDone(buying.own, true);

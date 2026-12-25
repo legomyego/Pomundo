@@ -46,7 +46,7 @@ export function SuggestDialog({ open, onClose, ...props }: Props) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         closeLabel={td("close")}
-        className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 overflow-y-auto"
+        placement="top"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>

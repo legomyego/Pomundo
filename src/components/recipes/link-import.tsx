@@ -3,12 +3,16 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { FoodPicker, type PickRequest } from "@/components/import/food-picker";
+import { HomeChecklist } from "@/components/pantry/home-checklist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { removeDraft, useDraft } from "@/lib/drafts";
+import { useFoodIndex } from "@/lib/foods/all-foods";
 import { useCatalog } from "@/lib/foods/catalog";
 import type { Food } from "@/lib/foods/types";
 import { parseNumber } from "@/lib/numbers";
+import { homeRows } from "@/lib/pantry/at-home";
 import { createMatcher, isSeasoning, parseIngredientLine } from "@/lib/recipes/ingredient";
 import type { PageRecipe } from "@/lib/recipes/page";
 import type { RecipeInput } from "@/lib/recipes/types";
@@ -16,6 +20,10 @@ import type { AppData } from "@/lib/store/data";
 
 const ERRORS = ["invalid", "refused", "no_recipe", "signed_out", "unavailable"] as const;
 type LoadError = (typeof ERRORS)[number];
+
+/** What was typed here, and the recipe that was read. */
+export const LINK_DRAFT = "recipe-link";
+const LINES_DRAFT = "recipe-link/lines";
 
 type Line = {
   key: number;
@@ -30,6 +38,8 @@ type Line = {
   seasoning: boolean;
   used: boolean;
 };
+
+type Page = { recipe: PageRecipe; source: string | null; lines: Line[] };
 
 type Props = {
   data: AppData;
@@ -52,11 +62,26 @@ async function load(url: string): Promise<PageRecipe | LoadError> {
 export function LinkImport({ data, onClose, onReady }: Props) {
   const t = useTranslations("recipeLink");
   const catalog = useCatalog();
-  const [url, setUrl] = useState("");
-  const [pasted, setPasted] = useState("");
+  const draft = useDraft<{ url: string; pasted: string; page: Page | null }>(LINK_DRAFT, {
+    url: "",
+    pasted: "",
+    page: null,
+  });
+  const { url, pasted, page } = draft.value;
+  const edit = (patch: Partial<typeof draft.value>) => draft.set((all) => ({ ...all, ...patch }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LoadError | "nothing" | null>(null);
-  const [page, setPage] = useState<{ recipe: PageRecipe; source: string | null; lines: Line[] } | null>(null);
+
+  function setPage(next: Page | null) {
+    removeDraft(LINES_DRAFT);
+    edit({ page: next });
+  }
+
+  /** The recipe goes on to the editor, or is given up. */
+  function finish() {
+    draft.clear();
+    removeDraft(LINES_DRAFT);
+  }
 
   function show(recipe: PageRecipe, source: string | null) {
     const find = createMatcher(data.foods, catalog);
@@ -99,15 +124,30 @@ export function LinkImport({ data, onClose, onReady }: Props) {
     show({ name: "", servings: null, ingredients: pasted.split("\n"), steps: [] }, url.trim() || null);
   }
 
+  function cancel() {
+    finish();
+    onClose();
+  }
+
   if (page) {
-    return <Review {...page} onBack={() => setPage(null)} onReady={onReady} />;
+    return (
+      <Review
+        {...page}
+        data={data}
+        onBack={() => setPage(null)}
+        onReady={(recipe) => {
+          finish();
+          onReady(recipe);
+        }}
+      />
+    );
   }
 
   return (
     <section className="space-y-6">
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <Button variant="ghost" size="sm" onClick={onClose}>
+        <Button variant="ghost" size="sm" onClick={cancel}>
           {t("cancel")}
         </Button>
       </header>
@@ -121,7 +161,7 @@ export function LinkImport({ data, onClose, onReady }: Props) {
           autoCapitalize="none"
           placeholder="https://"
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(e) => edit({ url: e.target.value })}
         />
         <Button type="submit" disabled={busy || url.trim() === ""}>
           {t(busy ? "loading" : "load")}
@@ -140,7 +180,7 @@ export function LinkImport({ data, onClose, onReady }: Props) {
           rows={6}
           placeholder={t("pastePlaceholder")}
           value={pasted}
-          onChange={(e) => setPasted(e.target.value)}
+          onChange={(e) => edit({ pasted: e.target.value })}
           className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm"
         />
         <Button type="submit" variant="outline" disabled={pasted.trim() === ""}>
@@ -152,6 +192,7 @@ export function LinkImport({ data, onClose, onReady }: Props) {
 }
 
 type ReviewProps = {
+  data: AppData;
   recipe: PageRecipe;
   source: string | null;
   lines: Line[];
@@ -159,10 +200,14 @@ type ReviewProps = {
   onReady: (recipe: RecipeInput) => void;
 };
 
-function Review({ recipe, source, lines: initial, onBack, onReady }: ReviewProps) {
+function Review({ data, recipe, source, lines: initial, onBack, onReady }: ReviewProps) {
   const t = useTranslations("recipeLink");
   const tf = useTranslations("food");
-  const [lines, setLines] = useState(initial);
+  const { value: lines, set: setLines } = useDraft(LINES_DRAFT, initial);
+  const th = useTranslations("home");
+  const foods = useFoodIndex(data);
+  /** The products are checked, and now it is asked which of them are at home. */
+  const [asking, setAsking] = useState(false);
   const [picking, setPicking] = useState<{ key: number; request: PickRequest } | null>(null);
 
   const update = (key: number, patch: Partial<Line>) =>
@@ -171,10 +216,31 @@ function Review({ recipe, source, lines: initial, onBack, onReady }: ReviewProps
   const ready = lines.filter((l) => l.used && l.food && grams(l) > 0);
   const left = lines.filter((l) => l.used && !ready.includes(l));
 
-  function handleSubmit() {
+  const unknown = homeRows(ready.map((l) => ({ food: l.food!, grams: grams(l) })), data.pantry, foods);
+
+  function finish() {
     const items = ready.map((l) => ({ foodId: l.food!.id, grams: grams(l) }));
     const notes = [recipe.steps.join("\n"), source].filter(Boolean).join("\n\n");
     onReady({ name: recipe.name, servings: recipe.servings ?? 1, totalGrams: null, notes: notes || null, items });
+  }
+
+  if (asking) {
+    return (
+      <section className="space-y-4">
+        <header>
+          <h1 className="text-2xl font-semibold break-words">{th("title")}</h1>
+          <p className="text-muted-foreground text-sm">{th("hint")}</p>
+        </header>
+        <HomeChecklist
+          rows={unknown}
+          foods={foods}
+          onBack={() => setAsking(false)}
+          backLabel={t("back")}
+          submitLabel={t("next")}
+          onDone={finish}
+        />
+      </section>
+    );
   }
 
   return (
@@ -255,7 +321,9 @@ function Review({ recipe, source, lines: initial, onBack, onReady }: ReviewProps
         <Button type="button" variant="outline" className="flex-1" onClick={onBack}>
           {t("back")}
         </Button>
-        <Button type="button" className="flex-1" disabled={ready.length === 0} onClick={handleSubmit}>
+        <Button type="button" className="flex-1" disabled={ready.length === 0}
+          onClick={() => (unknown.length > 0 ? setAsking(true) : finish())}
+        >
           {t("next")}
         </Button>
       </div>

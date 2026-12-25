@@ -6,7 +6,7 @@ import type { MealSlot } from "@/lib/diary/types";
 import { MEALS } from "@/lib/nutrition";
 import { DATABASE_MEAL_NAMES } from "@/lib/store/import";
 
-/** Names of meals as the user sees them. The four usual ones follow the language until they are renamed. */
+/** Names of meals as the user sees them. The usual ones follow the language until they are renamed. */
 export function useMealName(): (meal: Pick<MealSlot, "name" | "key">) => string {
   const t = useTranslations("diary");
   return useCallback(

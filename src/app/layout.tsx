@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Onest } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SerwistProvider } from "@serwist/turbopack/react";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin", "cyrillic"],
+const onest = Onest({
+  variable: "--font-onest",
+  subsets: ["latin", "latin-ext", "cyrillic"],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#3f7d3a",
+  // themeColor is set by THEME_SCRIPT.
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -31,8 +32,10 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
   return (
-    <html lang={locale} className={`${inter.variable} h-full antialiased`}>
+    // THEME_SCRIPT adds data-theme before React starts.
+    <html lang={locale} className={`${onest.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* Next.js links app/manifest.ts itself, but sends cookies with it only on Vercel previews.
             Production is behind Vercel Authentication too. On the start page this link
             comes first, so browsers use it: install the app from there. */}

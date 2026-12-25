@@ -36,7 +36,6 @@ export function TemplatesDialog({ data, place, onAdd, onClose }: Props) {
     <Dialog open={place !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         closeLabel={td("close")}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>

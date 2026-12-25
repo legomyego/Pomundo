@@ -6,6 +6,7 @@ import { stableId } from "@/lib/ids";
 import type { Person, Reservation } from "@/lib/household/types";
 import type { PantryItem, PantryMove } from "@/lib/pantry/types";
 import type { PlannedMeal } from "@/lib/planner/types";
+import { reportError } from "@/lib/problems/report";
 import type { Profile, ProfilePatch } from "@/lib/profile/types";
 import type { Recipe } from "@/lib/recipes/types";
 import type { ShoppingItem } from "@/lib/shopping/types";
@@ -891,6 +892,7 @@ export async function sendChanges(
         } catch (single) {
           if (!(single instanceof RemoteError) || !single.isRowRejected) throw single;
           console.error("The database refused a change:", single.message);
+          reportError("sync", single, `${change.op} ${change.kind} refused`);
           rejected++;
         }
       }

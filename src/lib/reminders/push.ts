@@ -1,5 +1,6 @@
 "use client";
 
+import { reportError } from "@/lib/problems/report";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -112,6 +113,7 @@ export async function subscribe(): Promise<void> {
     .subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(publicKey) })
     .catch((e) => {
       console.error("Push subscription failed:", e);
+      reportError("push", e);
       throw new RemindersError("failed");
     });
   const { endpoint, keys } = subscription.toJSON();

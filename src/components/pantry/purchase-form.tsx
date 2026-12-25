@@ -24,19 +24,24 @@ type Props = {
   resolve: () => Food;
   /** Weight of the package bought last time. */
   packageGrams: number | null;
+  /** Grams on the shopping list: so many pieces are filled in. */
+  neededGrams?: number | null;
   onBack: () => void;
   backLabel?: string;
   onDone: () => void;
 };
 
 /** What was bought: packages by weight or pieces, with an optional price. Puts it into the stock. */
-export function PurchaseForm({ food, resolve, packageGrams, onBack, backLabel, onDone }: Props) {
+export function PurchaseForm({ food, resolve, packageGrams, neededGrams, onBack, backLabel, onDone }: Props) {
   const t = useTranslations("purchase");
   const tf = useTranslations("food");
   const te = useTranslations("expiry");
   const price = usePrice();
   const [pieces, setPieces] = useState(Boolean(food.pieceGrams));
-  const [count, setCount] = useState(food.pieceGrams ? "" : "1");
+  const [count, setCount] = useState(() => {
+    if (!food.pieceGrams) return "1";
+    return neededGrams ? String(Math.ceil(neededGrams / food.pieceGrams)) : "";
+  });
   const [unit, setUnit] = useState(show(food.pieceGrams ?? packageGrams ?? food.packageGrams));
   const [cost, setCost] = useState("");
   const [bestBefore, setBestBefore] = useState("");

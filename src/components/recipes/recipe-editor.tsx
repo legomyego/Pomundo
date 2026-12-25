@@ -2,21 +2,24 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, Plus, Trash2 } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
-import { AmountStep } from "@/components/scanner/amount-step";
+import { useHomeStock } from "@/components/pantry/home-stock";
+import { AmountStep, type AmountContext } from "@/components/scanner/amount-step";
 import { FoodDialog, type FoodDialogStart } from "@/components/search/search-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useDraft } from "@/lib/drafts";
 import type { FoodIndex } from "@/lib/foods/all-foods";
 import { parseNumber } from "@/lib/numbers";
 import { macrosForGrams } from "@/lib/nutrition";
 import { recipeActions } from "@/lib/recipes/actions";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { Recipe, RecipeInput } from "@/lib/recipes/types";
+import { resolveId } from "@/lib/store/store";
 
 const MAX_SERVINGS = 100;
 const MAX_GRAMS = 100_000;
@@ -24,31 +27,68 @@ const show = (v: number | null) => (v === null ? "" : String(v).replace(".", ","
 
 type Line = { key: number; foodId: string; grams: string };
 
+/** The recipe as it is typed. */
+export type RecipeFields = { name: string; servings: string; totalGrams: string; notes: string; lines: Line[] };
+
+const toFields = (recipe: RecipeInput | null): RecipeFields => ({
+  name: recipe?.name ?? "",
+  servings: show(recipe?.servings ?? 1),
+  totalGrams: show(recipe?.totalGrams ?? null),
+  notes: recipe?.notes ?? "",
+  lines: recipe?.items.map((i, key) => ({ key, foodId: i.foodId, grams: show(i.grams) })) ?? [],
+});
+
 type Props = {
+  /** Where the unsaved recipe is kept. */
+  draftKey: string;
   recipe: Recipe | null;
-  /** What a new recipe starts with. */
-  draft?: RecipeInput | null;
+  /** What a new recipe starts with, when it was read from a page. */
+  start?: RecipeInput | null;
   foods: FoodIndex;
+  /** Also called with unsaved changes: they stay in the draft. */
   onClose: () => void;
+  /** Called instead of onClose when the recipe was saved. */
+  onSaved?: (recipe: Recipe) => void;
+  /** `start` can be made again at any time, so it is not kept or asked about until something is changed. */
+  disposable?: boolean;
+  /** Where the arrow leads, when it is not the list of recipes. */
+  backLabel?: string;
+  /** What else happens on saving, shown above the buttons. */
+  children?: React.ReactNode;
 };
 
-export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
-  const initial = recipe ?? draft;
+export function RecipeEditor({
+  draftKey,
+  recipe,
+  start = null,
+  foods,
+  onClose,
+  onSaved,
+  disposable = false,
+  backLabel,
+  children,
+}: Props) {
   const t = useTranslations("recipes");
   const tf = useTranslations("food");
+  const td = useTranslations("drafts");
   const line = useMacroLine();
-  const [name, setName] = useState(initial?.name ?? "");
-  const [servings, setServings] = useState(show(initial?.servings ?? 1));
-  const [totalGrams, setTotalGrams] = useState(show(initial?.totalGrams ?? null));
-  const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [lines, setLines] = useState<Line[]>(
-    () => initial?.items.map((i, key) => ({ key, foodId: i.foodId, grams: show(i.grams) })) ?? [],
-  );
+  const draft = useDraft(draftKey, toFields(recipe), toFields(recipe ?? start));
+  const { name, servings, totalGrams, notes, lines } = draft.value;
+  const edit = (patch: Partial<RecipeFields>) => draft.set((fields) => ({ ...fields, ...patch }));
+  const setLines = (change: (lines: Line[]) => Line[]) =>
+    draft.set((fields) => ({ ...fields, lines: change(fields.lines) }));
   const [picking, setPicking] = useState<FoodDialogStart | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [untouched] = useState(() => JSON.stringify(toFields(recipe ?? start)));
+  const worthKeeping = draft.changed && !(disposable && JSON.stringify(draft.value) === untouched);
 
-  const parsedLines = lines.map((l) => ({ ...l, value: parseNumber(l.grams) ?? NaN }));
+  const parsedLines = lines.map((l) => ({
+    ...l,
+    foodId: resolveId(l.foodId),
+    value: parseNumber(l.grams) ?? NaN,
+  }));
   const items = parsedLines.filter((l) => l.value > 0).map((l) => ({ foodId: l.foodId, grams: l.value }));
   const parsedServings = parseNumber(servings) ?? NaN;
   const parsedTotal = parseNumber(totalGrams);
@@ -60,6 +100,11 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
     },
     foods,
   );
+
+  function leave() {
+    if (!worthKeeping) draft.clear();
+    onClose();
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,7 +119,7 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
       setInvalid(true);
       return;
     }
-    recipeActions.save(
+    const saved = recipeActions.save(
       {
         name: name.trim(),
         servings: parsedServings,
@@ -84,20 +129,35 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
       },
       recipe?.id ?? null,
     );
-    onClose();
+    draft.clear();
+    if (onSaved) onSaved(saved);
+    else onClose();
   }
 
   return (
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <header className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold">{recipe ? t("edit") : t("new")}</h1>
-          {recipe && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(true)}>
-              <Trash2 />
-              {t("delete")}
+        <header className="space-y-1">
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-ml-2"
+              aria-label={backLabel ?? td("toRecipes")}
+              onClick={leave}
+            >
+              <ChevronLeft />
             </Button>
-          )}
+            <h1 className="min-w-0 flex-1 text-2xl font-semibold">{recipe ? t("edit") : t("new")}</h1>
+            {recipe && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(true)}>
+                <Trash2 />
+                {t("delete")}
+              </Button>
+            )}
+          </div>
+          <p className="text-muted-foreground text-xs">{td("recipeHint")}</p>
         </header>
 
         <div className="grid gap-2">
@@ -105,7 +165,7 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
           <Input
             id="recipe-name"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => edit({ name: e.target.value })}
             placeholder={t("namePlaceholder")}
             autoComplete="off"
           />
@@ -172,7 +232,7 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
               inputMode="decimal"
               autoComplete="off"
               value={servings}
-              onChange={(e) => setServings(e.target.value)}
+              onChange={(e) => edit({ servings: e.target.value })}
             />
           </div>
           <div className="grid gap-2">
@@ -182,7 +242,7 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
               inputMode="decimal"
               autoComplete="off"
               value={totalGrams}
-              onChange={(e) => setTotalGrams(e.target.value)}
+              onChange={(e) => edit({ totalGrams: e.target.value })}
             />
           </div>
         </div>
@@ -196,7 +256,7 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
             id="recipe-notes"
             rows={3}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => edit({ notes: e.target.value })}
             className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm"
           />
         </div>
@@ -221,8 +281,14 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
             {t("invalid")}
           </p>
         )}
+        {children}
         <div className="flex gap-2">
-          <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            onClick={() => (worthKeeping ? setDiscarding(true) : leave())}
+          >
             {t("cancel")}
           </Button>
           <Button type="submit" className="flex-1">
@@ -236,13 +302,10 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
         start={picking}
         onClose={() => setPicking(null)}
         title={t("addTitle")}
-        amount={({ resolve, ...context }) => (
-          <AmountStep
+        amount={(context) => (
+          <IngredientAmount
             {...context}
-            amountLabel={context.food.state ? tf(`amount.${context.food.state}`) : t("ingredientAmount")}
-            submitLabel={t("ingredientAdd")}
-            onSave={(grams) => {
-              const { id: foodId } = resolve();
+            onSave={(foodId, grams) => {
               setLines((all) => [
                 ...all,
                 { key: Math.max(-1, ...all.map((l) => l.key)) + 1, foodId, grams: show(grams) },
@@ -254,6 +317,17 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
         )}
       />
 
+      <ConfirmDialog
+        open={discarding}
+        onOpenChange={setDiscarding}
+        title={td(recipe ? "discardChanges" : "discardRecipe")}
+        text={td("discardText")}
+        confirmLabel={td("discard")}
+        onConfirm={() => {
+          draft.clear();
+          onClose();
+        }}
+      />
       {recipe && (
         <ConfirmDialog
           open={deleting}
@@ -263,10 +337,36 @@ export function RecipeEditor({ recipe, draft = null, foods, onClose }: Props) {
           confirmLabel={t("delete")}
           onConfirm={() => {
             recipeActions.delete(recipe.id);
+            draft.clear();
             onClose();
           }}
         />
       )}
     </>
+  );
+}
+
+function IngredientAmount({
+  resolve,
+  onSave,
+  ...context
+}: AmountContext & { onSave: (foodId: string, grams: number) => void }) {
+  const t = useTranslations("recipes");
+  const tf = useTranslations("food");
+  const { food } = context;
+  const home = useHomeStock(food, "whole");
+  return (
+    <AmountStep
+      {...context}
+      amountLabel={food.state ? tf(`amount.${food.state}`) : t("ingredientAmount")}
+      submitLabel={t("ingredientAdd")}
+      extra={home.question}
+      onSave={(grams) => {
+        if (!home.isReady(grams)) return;
+        const saved = resolve();
+        home.save(saved, grams);
+        onSave(saved.id, grams);
+      }}
+    />
   );
 }

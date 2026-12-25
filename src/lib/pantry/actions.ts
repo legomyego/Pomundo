@@ -10,6 +10,7 @@ import { change, getData, resolveId } from "@/lib/store/store";
 import type { StockUse } from "@/lib/diary/types";
 import { withBatch, withDate } from "./expiry";
 import { pantryItemId } from "./ids";
+import { wasTakenOff } from "./stock";
 import type { PantryItem, PantryMove } from "./types";
 
 type MoveInput = Pick<PantryMove, "itemId" | "deltaGrams" | "reason"> & Partial<PantryMove>;
@@ -65,28 +66,54 @@ export type Purchase = {
   bestBefore: string | null;
 };
 
-/** remove() leaves no package, unlike "never remind" chosen for a food that is still used. */
-const wasTakenOff = (item: PantryItem) => item.lowThresholdGrams === 0 && item.packageGrams === null;
+/** The stock item of this food, or of the same product before or after its data was corrected. */
+function findItem(food: Food, foods: FoodIndex): PantryItem | undefined {
+  const { pantry } = getData();
+  const id = resolveId(food.id);
+  return pantry.find((i) => i.foodId === id) ?? pantry.find((i) => isCorrectionOf(foods.get(i.foodId), food));
+}
+
+/** The item as it is once `grams` more of the food are there. The grams themselves come with a move. */
+function withMore(
+  food: Food,
+  existing: PantryItem | undefined,
+  more: { grams: number; packageGrams: number | null; bestBefore: string | null },
+): PantryItem {
+  const foodId = existing?.foodId ?? resolveId(food.id);
+  const gramsLeft = existing?.gramsLeft ?? 0;
+  return {
+    id: existing?.id ?? pantryItemId(getData().profile.householdId, foodId),
+    foodId,
+    gramsLeft,
+    packageGrams: more.packageGrams,
+    // Back after it was removed from the stock: watch it again.
+    lowThresholdGrams: existing && !wasTakenOff(existing) ? existing.lowThresholdGrams : null,
+    batches: withBatch({ gramsLeft, batches: existing?.batches }, more.grams, more.bestBefore),
+    createdAt: existing?.createdAt ?? new Date().toISOString(),
+  };
+}
 
 export const pantryActions = {
   buy({ food, grams, packageGrams, priceCents, bestBefore }: Purchase, foods: FoodIndex): void {
-    const { pantry, profile } = getData();
-    const id = resolveId(food.id);
-    const existing =
-      pantry.find((i) => i.foodId === id) ?? pantry.find((i) => isCorrectionOf(foods.get(i.foodId), food));
-    const item: PantryItem = {
-      id: existing?.id ?? pantryItemId(profile.householdId, id),
-      foodId: existing?.foodId ?? id,
-      gramsLeft: existing?.gramsLeft ?? 0,
-      packageGrams,
-      // Bought again after it was removed from the stock: watch it again.
-      lowThresholdGrams: existing && !wasTakenOff(existing) ? existing.lowThresholdGrams : null,
-      batches: withBatch({ gramsLeft: existing?.gramsLeft ?? 0, batches: existing?.batches }, grams, bestBefore),
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-    };
+    const item = withMore(food, findItem(food, foods), { grams, packageGrams, bestBefore });
     change(
       { kind: "pantryItem", op: "put", value: item },
       move({ itemId: item.id, deltaGrams: grams, reason: "purchase", priceCents }),
+    );
+  },
+
+  /** It was at home already, so it is not a purchase and does not count as spending. */
+  have(items: { food: Food; grams: number }[], foods: FoodIndex): void {
+    change(
+      ...items.flatMap(({ food, grams }): Change[] => {
+        const existing = findItem(food, foods);
+        const packageGrams = existing?.packageGrams ?? food.packageGrams;
+        const item = withMore(food, existing, { grams, packageGrams, bestBefore: null });
+        return [
+          { kind: "pantryItem", op: "put", value: item },
+          move({ itemId: item.id, deltaGrams: round2(grams), reason: "adjustment" }),
+        ];
+      }),
     );
   },
 
@@ -120,6 +147,12 @@ export const pantryActions = {
   /** Date of what has to be eaten first, null = no date. */
   setBestBefore(item: PantryItem, date: string | null): void {
     change({ kind: "pantryItem", op: "put", value: { ...item, batches: withDate(item, date) } });
+  },
+
+  /** The user does not want to see this food among those that are not at home. */
+  hide(food: Food, foods: FoodIndex): void {
+    const item = findItem(food, foods) ?? withMore(food, undefined, { grams: 0, packageGrams: null, bestBefore: null });
+    pantryActions.remove(item);
   },
 
   /** Takes the food off the list. Its history stays for prices. */

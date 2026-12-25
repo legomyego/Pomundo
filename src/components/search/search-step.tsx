@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Calculator, Plus, ScanBarcode } from "lucide-react";
+import { Calculator, CookingPot, Plus, ScanBarcode } from "lucide-react";
 import { ServingsLeft } from "@/components/pantry/servings-left";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,7 @@ type Props = {
   onPickRecipe?: (recipe: Recipe) => void;
   onCreate: () => void;
   onScan?: () => void;
+  onCreateRecipe?: () => void;
   onQuickEntry?: () => void;
 };
 
@@ -39,6 +40,7 @@ export function SearchStep({
   onPickRecipe,
   onCreate,
   onScan,
+  onCreateRecipe,
   onQuickEntry,
 }: Props) {
   const t = useTranslations("search");
@@ -69,16 +71,23 @@ export function SearchStep({
 
   return (
     <div className="grid min-w-0 gap-3">
-      <Input
-        autoFocus
-        type="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        aria-label={t("label")}
-        placeholder={t("placeholder")}
-        value={query}
-        onChange={(e) => onQueryChange(e.target.value)}
-      />
+      {/* The whole window scrolls, as one list; the field stays in view. */}
+      <div className="bg-background sticky -top-6 z-10 -mx-6 -my-2 px-6 py-2">
+        <Input
+          autoFocus
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          aria-label={t("label")}
+          placeholder={t("placeholder")}
+          value={query}
+          onChange={(e) => {
+            onQueryChange(e.target.value);
+            // The best matches are at the top.
+            e.target.closest("[data-slot=dialog-content]")?.scrollTo({ top: 0 });
+          }}
+        />
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onCreate}>
@@ -89,6 +98,12 @@ export function SearchStep({
           <Button type="button" variant="outline" size="sm" onClick={onScan}>
             <ScanBarcode />
             {t("scan")}
+          </Button>
+        )}
+        {onCreateRecipe && (
+          <Button type="button" variant="outline" size="sm" onClick={onCreateRecipe}>
+            <CookingPot />
+            {t("createRecipe")}
           </Button>
         )}
         {onQuickEntry && (
@@ -104,7 +119,7 @@ export function SearchStep({
       {dishes.length > 0 && (
         <section>
           <p className="text-muted-foreground text-sm">{t("cooked")}</p>
-          <ul className="max-h-[25dvh] divide-y overflow-y-auto" aria-label={t("cooked")}>
+          <ul className="divide-y" aria-label={t("cooked")}>
             {dishes.map(({ item, food }) => (
               <li key={item.id}>
                 <button
@@ -126,7 +141,7 @@ export function SearchStep({
       {recipes.length > 0 && (
         <section>
           <p className="text-muted-foreground text-sm">{t("recipes")}</p>
-          <ul className="max-h-[25dvh] divide-y overflow-y-auto" aria-label={t("recipes")}>
+          <ul className="divide-y" aria-label={t("recipes")}>
             {recipes.map((recipe) => {
               const facts = recipeFacts(recipe, index);
               return (
@@ -151,7 +166,7 @@ export function SearchStep({
       {results.length > 0 ? (
         <>
           {!searching && <p className="text-muted-foreground text-sm">{t("recent")}</p>}
-          <ul className="max-h-[50dvh] divide-y overflow-y-auto" aria-label={searching ? t("results") : t("recent")}>
+          <ul className="divide-y" aria-label={searching ? t("results") : t("recent")}>
             {results.map((food) => (
               <li key={food.id}>
                 <button

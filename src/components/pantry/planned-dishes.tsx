@@ -89,7 +89,7 @@ export function PlannedDishes({ data, foods }: Props) {
         </Button>
       )}
       <Dialog open={planning} onOpenChange={setPlanning}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("plan")}</DialogTitle>
             <DialogDescription>{t("hint")}</DialogDescription>

@@ -3,15 +3,17 @@
 import { newId } from "@/lib/ids";
 import { change, getData, resolveId } from "@/lib/store/store";
 import { eat, putBack, returnedUses } from "@/lib/pantry/actions";
-import { spendReservations } from "@/lib/pantry/reserve";
+import { restoreReservations, spendReservations } from "@/lib/pantry/reserve";
+import type { Change } from "@/lib/store/data";
+import { closePlans, reopenPlans } from "./plans";
 import type { DiaryEntry, MealSlot, StockUse } from "./types";
 
 // Diary actions. They change the browser copy at once; src/lib/store saves it to Supabase.
 
 type NewEntry = Omit<DiaryEntry, "id" | "createdAt"> & { createdAt?: string; fromStock?: StockUse[] };
 
-/** A deleted entry and what went back to the stock with it. */
-export type DeletedEntry = { entry: DiaryEntry; returned: StockUse[] };
+/** A deleted entry, what went back to the stock with it and the plans it was made of. */
+export type DeletedEntry = { entry: DiaryEntry; returned: StockUse[]; reopened: Change[] };
 
 export const diaryActions = {
   /** `fromStock` is taken out of the stock at home. Returns the id of the entry. */
@@ -40,7 +42,7 @@ export const diaryActions = {
         },
       },
       ...eaten,
-      ...(input.recipeId ? spendReservations(input.recipeId, fromStock) : []),
+      ...(input.recipeId ? spendReservations(input.recipeId, fromStock, id) : []),
     );
     return id;
   },
@@ -50,9 +52,17 @@ export const diaryActions = {
     change(...entries.map((value) => ({ kind: "entry" as const, op: "put" as const, value })));
   },
 
-  /** What was taken from the stock for these entries goes back. */
+  /** What was taken from the stock for these entries goes back. Those that are gone already are left out. */
   deleteEntries(ids: string[]): void {
-    change(...putBack(ids), ...ids.map((id) => ({ kind: "entry" as const, op: "delete" as const, id })));
+    const wanted = new Set(ids);
+    const present = getData().entries.flatMap((e) => (wanted.has(e.id) ? [e.id] : []));
+    if (present.length === 0) return;
+    change(
+      ...putBack(present),
+      ...restoreReservations(present),
+      ...reopenPlans(present),
+      ...present.map((id) => ({ kind: "entry" as const, op: "delete" as const, id })),
+    );
   },
 
   /** Returns what restoreEntry() needs to undo it. */
@@ -60,14 +70,20 @@ export const diaryActions = {
     const entry = getData().entries.find((e) => e.id === id);
     if (!entry) return null;
     const returned = returnedUses([id]);
+    const reopened = reopenPlans([id]);
     diaryActions.deleteEntries([id]);
-    return { entry, returned };
+    return { entry, returned, reopened };
   },
 
   /** Under a new id: the moves of the deleted entry must not count for this one. */
-  restoreEntry({ entry, returned }: DeletedEntry): void {
+  restoreEntry({ entry, returned, reopened }: DeletedEntry): void {
     const id = newId();
-    change({ kind: "entry", op: "put", value: { ...entry, id } }, ...eat(returned, id));
+    change(
+      { kind: "entry", op: "put", value: { ...entry, id } },
+      ...eat(returned, id),
+      ...(entry.recipeId ? spendReservations(entry.recipeId, returned, id) : []),
+      ...closePlans(reopened),
+    );
   },
 
   addMeal(name: string): string {
@@ -84,9 +100,16 @@ export const diaryActions = {
     change({ kind: "meal", op: "put", value: { ...meal, name: trimmed } });
   },
 
-  /** Deletes the meal and all its entries on every day. */
+  /** Deletes the meal and all its entries on every day. What they took from the stock goes back. */
   deleteMeal(id: string): void {
-    change({ kind: "meal", op: "delete", id: resolveId(id) });
+    const mealId = resolveId(id);
+    const ids = getData().entries.flatMap((e) => (e.mealId === mealId ? [e.id] : []));
+    change(
+      ...putBack(ids),
+      ...restoreReservations(ids),
+      ...reopenPlans(ids),
+      { kind: "meal", op: "delete", id: mealId },
+    );
   },
 
   moveMeal(from: number, to: number): void {

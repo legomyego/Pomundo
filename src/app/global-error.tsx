@@ -26,7 +26,7 @@ export default function GlobalError({ error }: { error: unknown; retry: () => vo
   return (
     <html lang={lang}>
       <body style={{ fontFamily: "system-ui, sans-serif", maxWidth: "24rem", margin: "20vh auto", padding: "0 1rem" }}>
-        <title>Pomona</title>
+        <title>Pomundo</title>
         <h1 style={{ fontSize: "1.5rem" }}>{t.title}</h1>
         <p>{t.text}</p>
         <button type="button" onClick={() => window.location.reload()} style={{ font: "inherit", padding: "0.5rem 1rem", border: "1px solid", borderRadius: 8 }}>

@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Pomona",
+    "name": "Pomundo",
     "description": "Calorie diary and home pantry"
   },
   "nav": {
@@ -312,7 +312,8 @@
     "syncing": "Saving…",
     "synced": "Saved to the database.",
     "offline": "No connection. The entries will be saved to the database once it is back.",
-    "error": "Could not save to the database. The entries are in this browser for now."
+    "error": "Could not save to the database. The entries are in this browser for now.",
+    "refused": "The database did not accept one of the entries, so it was removed. Please check your latest changes."
   },
   "import": {
     "title": "Import from a spreadsheet",
@@ -741,7 +742,7 @@
     "weigh": "It is too early to tell. Weighings: {weighings} of {needWeighings}, days between the first and the last: {days} of {needDays}.",
     "diary": "There are enough weighings, but the diary is complete for only {logged} of {days} days. At least 70% are needed.",
     "noisy": "The weight still jumps too much for a sound conclusion. Keep weighing yourself, best of all every morning.",
-    "how": "Once there is enough data, Pomona will compare your weight with what you ate and suggest a better target. It usually takes two or three weeks. The target never changes by itself.",
+    "how": "Once there is enough data, Pomundo will compare your weight with what you ate and suggest a better target. It usually takes two or three weeks. The target never changes by itself.",
     "spent": "≈ {kcal} kcal a day",
     "error": "With this many calories your weight would stay the same. The error is about ±{error} kcal.",
     "why": "Over {days} days you ate {eaten} kcal a day on average, and your weight changed by {change} kg a week.",
@@ -1000,7 +1001,7 @@
     "cardTitle": "AI",
     "freeHint": "The chat and reading labels are free. There are a few requests a day, shared by the chat and the labels.",
     "connectOwn": "Connect your own AI",
-    "ownHint": "Then the requests go through your account, without the daily limit of Pomona. The key is kept encrypted and cannot be seen in the app.",
+    "ownHint": "Then the requests go through your account, without the daily limit of Pomundo. The key is kept encrypted and cannot be seen in the app.",
     "openrouter": "Sign in with OpenRouter",
     "openrouterHint": "It has free models with a daily limit of their own. Their owners may learn from your requests.",
     "openrouterFailed": "OpenRouter was not connected. Try again.",
@@ -1021,7 +1022,7 @@
     "connecting": "Checking the key…",
     "connected": "{provider} is connected, the key ends with {hint}.",
     "disconnect": "Disconnect",
-    "disconnectHint": "The key will be deleted from Pomona. The key itself stays valid; you can revoke it in your account there.",
+    "disconnectHint": "The key will be deleted from Pomundo. The key itself stays valid; you can revoke it in your account there.",
     "problems": {
       "signed_out": "The AI works after signing in. Sign in on the Profile page.",
       "not_configured": "The AI is not set up yet: the server has no key.",
@@ -1127,7 +1128,7 @@
     "deleteWord": "delete",
     "deleteFailed": "Could not delete the account. Check the internet and try again.",
     "cancel": "Cancel",
-    "open": "Open Pomona"
+    "open": "Open Pomundo"
   },
   "setup": {
     "step": "Step {step} of {count}",
@@ -1136,7 +1137,7 @@
       "title": "Before you start",
       "hint": "Weight, measurements and food say something about your health, so we need your consent.",
       "adult": "I am 18 or older.",
-      "agree": "I agree that Pomona stores and processes my data about food, weight, measurements and targets as described in the <link>privacy policy</link>.",
+      "agree": "I agree that Pomundo stores and processes my data about food, weight, measurements and targets as described in the <link>privacy policy</link>.",
       "withdraw": "You can withdraw your consent at any time by deleting the account in “Profile and targets”.",
       "next": "Continue"
     },
@@ -1153,7 +1154,7 @@
       "remove": "Delete: {name}",
       "add": "Add a meal",
       "placeholder": "For example, snack",
-      "install": "To open Pomona like an app, tap Share in Safari, then “Add to Home Screen”.",
+      "install": "To open Pomundo like an app, tap Share in Safari, then “Add to Home Screen”.",
       "back": "Back",
       "done": "Done"
     }
@@ -1173,7 +1174,7 @@
     "noPolicy": "The privacy policy does not say yet who is responsible for the data. Before inviting people, add the variables OPERATOR_NAME and OPERATOR_EMAIL in Vercel and redeploy."
   },
   "join": {
-    "title": "You are invited to Pomona",
+    "title": "You are invited to Pomundo",
     "text": "It is a diary of food, weight and what you have at home. You need a Google account to sign in.",
     "code": "Invitation code",
     "email": "Your Google e-mail address",
@@ -1198,7 +1199,7 @@
   },
   "signInCode": {
     "title": "One more step",
-    "text": "Copy the code, close this window, go back to the Pomona app and paste the code under the “Sign in with Google” button.",
+    "text": "Copy the code, close this window, go back to the Pomundo app and paste the code under the “Sign in with Google” button.",
     "copy": "Copy the code",
     "copied": "Copied",
     "warning": "Do not send this code to anybody: it lets them into your account. It works for 5 minutes.",

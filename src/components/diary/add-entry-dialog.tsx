@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useDraft } from "@/lib/drafts";
 import { parseNumber } from "@/lib/numbers";
 import type { Macros } from "@/lib/nutrition";
 
@@ -30,15 +31,19 @@ const FIELDS = [
   { key: "carbs", label: "carbs", unit: "grams" },
 ] as const;
 
+const EMPTY: { note: string; values: Record<keyof Macros, string> } = {
+  note: "",
+  values: { kcal: "", protein: "", fat: "", carbs: "" },
+};
+
 export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) {
   const t = useTranslations("diary");
-  const [note, setNote] = useState("");
-  const [values, setValues] = useState<Record<keyof Macros, string>>({ kcal: "", protein: "", fat: "", carbs: "" });
+  const { value: form, set: setForm, reset: resetForm } = useDraft("diary/quick-entry", EMPTY);
+  const { note, values } = form;
   const [error, setError] = useState<string | null>(null);
 
   function reset() {
-    setNote("");
-    setValues({ kcal: "", protein: "", fat: "", carbs: "" });
+    resetForm();
     setError(null);
   }
 
@@ -83,7 +88,7 @@ export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) 
             <Input
               id="entry-note"
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
               placeholder={t("entryNotePlaceholder")}
               autoComplete="off"
             />
@@ -99,7 +104,7 @@ export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) 
                   id={`entry-${key}`}
                   inputMode="decimal"
                   value={values[key]}
-                  onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+                  onChange={(e) => setForm((f) => ({ ...f, values: { ...f.values, [key]: e.target.value } }))}
                   aria-invalid={key === "kcal" && error ? true : undefined}
                   autoComplete="off"
                 />

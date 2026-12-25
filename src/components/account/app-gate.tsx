@@ -29,7 +29,7 @@ export function AppGate({ children }: { children: ReactNode }) {
     if (ownerId && sync === "synced") void loadAccountStatus(ownerId);
   }, [ownerId, sync]);
 
-  const online = sync === "syncing" || sync === "synced";
+  const online = sync === "syncing" || sync === "synced" || sync === "refused";
   /** Not clear yet who it is, or what the database says about them. */
   const waiting = guest || (data !== null && online && (ownerId === null || account === undefined));
 

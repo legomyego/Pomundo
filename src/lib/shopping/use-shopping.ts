@@ -36,6 +36,7 @@ export function useShopping(data: AppData | null): Shopping {
     );
     const all = plannedNeeds(everything);
     const needs = plannedNeeds(lacks);
-    return { lines: linesToBuy(data, needs), needs, lacks, skipped: notBuying.filter((id) => all.has(id)) };
+    const skipped = notBuying.filter((id) => all.has(id));
+    return { lines: linesToBuy(data, needs, skipped), needs, lacks, skipped };
   }, [data, foods, notBuying, today]);
 }

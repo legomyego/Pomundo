@@ -16,7 +16,7 @@ export function SyncStatus({ className }: { className?: string }) {
   return (
     <p
       role="status"
-      className={cn("text-xs", status === "error" ? "text-destructive" : "text-muted-foreground", className)}
+      className={cn("text-xs", status === "error" || status === "refused" ? "text-destructive" : "text-muted-foreground", className)}
     >
       {status === "signed_out"
         ? t.rich("signed_out", {

@@ -57,7 +57,7 @@ export function leftForDay(target: Macros, entries: DiaryEntry[], planned: Plann
   return minus(target, used);
 }
 
-/** Meals still to come: empty ones after the last one with food, so that breakfast is not offered in the evening. */
+/** Meals still to come: empty ones after the last one with food, so that breakfast is not offered in the evening. May be empty. */
 export function mealsToCome(
   meals: MealSlot[],
   entries: DiaryEntry[],
@@ -67,8 +67,7 @@ export function mealsToCome(
   const eaten = new Set(entries.filter((e) => e.date === date).map((e) => e.mealId));
   const taken = new Set([...eaten, ...planned.filter((p) => p.date === date).map((p) => p.mealId)]);
   const last = meals.findLastIndex((m) => eaten.has(m.id));
-  const later = meals.slice(last + 1).filter((m) => !taken.has(m.id));
-  return later.length > 0 ? later : meals.filter((m) => !taken.has(m.id));
+  return meals.slice(last + 1).filter((m) => !taken.has(m.id));
 }
 
 const minus = (a: Macros, b: Macros): Macros => ({

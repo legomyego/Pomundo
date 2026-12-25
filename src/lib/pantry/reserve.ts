@@ -64,12 +64,19 @@ export const reserveActions = {
   },
 };
 
-/** The dish is being eaten: what was set aside for it is used up by the same amount, the earliest plan first. */
-export function spendReservations(recipeId: string, uses: StockUse[]): Change[] {
+/** What was used up by an entry or a cooking, while the page is open: undoing it sets the products aside again. */
+const spent = new Map<string, Reservation[]>();
+
+/**
+ * The dish is being eaten: what was set aside for it is used up by the same amount, the earliest plan first.
+ * `key` is for restoreReservations().
+ */
+export function spendReservations(recipeId: string, uses: StockUse[], key: string): Change[] {
   const planned = getData()
     .reservations.filter((r) => r.recipeId === recipeId)
     .sort((a, b) => (a.plannedFor ?? "").localeCompare(b.plannedFor ?? ""));
-  return uses.flatMap(({ itemId, grams }) => {
+  const used: Reservation[] = [];
+  const changes = uses.flatMap(({ itemId, grams }) => {
     let rest = grams;
     return planned
       .filter((r) => r.itemId === itemId)
@@ -78,9 +85,27 @@ export function spendReservations(recipeId: string, uses: StockUse[]): Change[] 
         const left = round2(r.grams - rest);
         rest = round2(rest - r.grams);
         // Rounding leaves crumbs that nobody will ever cook.
-        return left < 1
+        const isUp = left < 1;
+        used.push({ ...r, grams: isUp ? r.grams : round2(r.grams - left) });
+        return isUp
           ? [{ kind: "reservation", op: "delete", id: r.id }]
           : [{ kind: "reservation", op: "put", value: { ...r, grams: left } }];
       });
+  });
+  if (used.length > 0) spent.set(key, used);
+  return changes;
+}
+
+/** Sets aside again what these entries or cookings used up. */
+export function restoreReservations(keys: string[]): Change[] {
+  const grams = new Map(getData().reservations.map((r) => [r.id, r.grams]));
+  return keys.flatMap((key) => {
+    const used = spent.get(key) ?? [];
+    spent.delete(key);
+    return used.map((r): Change => {
+      const total = round2((grams.get(r.id) ?? 0) + r.grams);
+      grams.set(r.id, total);
+      return { kind: "reservation", op: "put", value: { ...r, grams: total } };
+    });
   });
 }

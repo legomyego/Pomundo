@@ -29,7 +29,7 @@ export type DayContext = {
 
 /** Shares the stock out to the plans up to this day, then to `takers`. */
 export function shareForDay({ data, foods, date, today }: DayContext, takers: StockTaker[]) {
-  const before = openPlans(data.planned, today).filter((p) => p.date <= date && p.buy !== "none");
+  const before = openPlans(data.planned, today).filter((p) => p.date <= date);
   const all = [...before, ...takers];
   const stock = stockForDishes(data, all.map((t) => t.recipeId));
   const { missing, left } = shareStock(all, stock, data.recipes, foods);

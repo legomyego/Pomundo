@@ -95,7 +95,11 @@ type DeletedKind =
 export type ChangeKind = Change["kind"];
 
 /** A change made in the browser that the database has not confirmed yet. */
-export type PendingChange = Change & { changeId: string };
+export type PendingChange = Change & {
+  changeId: string;
+  /** How many times the database has refused it. */
+  refused?: number;
+};
 
 export type AppData = Snapshot & {
   version: 2;
@@ -260,6 +264,52 @@ export function enqueue(outbox: PendingChange[], change: Change): PendingChange[
     return [c];
   });
   return [...rest, { ...change, changeId: newId() }];
+}
+
+const MAX_REFUSALS = 3;
+
+/** A diary entry or a plan without its food and recipe, the КБЖУ stay. null = there is nothing to take off. */
+function withoutLinks(change: PendingChange): PendingChange | null {
+  if (change.op !== "put") return null;
+  if (change.kind === "entry" && (change.value.foodId || change.value.recipeId)) {
+    const value = withoutRecipe(change.value);
+    delete value.foodId;
+    return { ...change, value };
+  }
+  if (change.kind === "planned" && (change.value.foodId || change.value.recipeId)) {
+    return { ...change, value: { ...change.value, foodId: null, recipeId: null } };
+  }
+  return null;
+}
+
+/** `isLink` = the row refers to something the database does not have, such as a food deleted with its owner. */
+export type Refusal = { changeId: string; isLink: boolean };
+
+/**
+ * The outbox after the database has refused some changes for good. An entry that points to nothing loses the link;
+ * anything else is tried again and then dropped, or it would hold up everything that waits for an empty outbox.
+ */
+export function afterRefusals(
+  outbox: PendingChange[],
+  refusals: Refusal[],
+): { outbox: PendingChange[]; repaired: boolean; dropped: PendingChange[] } {
+  const byId = new Map(refusals.map((r) => [r.changeId, r]));
+  let repaired = false;
+  const dropped: PendingChange[] = [];
+  const rest = outbox.flatMap((change): PendingChange[] => {
+    const refusal = byId.get(change.changeId);
+    if (!refusal) return [change];
+    const plain = refusal.isLink ? withoutLinks(change) : null;
+    if (plain) {
+      repaired = true;
+      return [plain];
+    }
+    const refused = (change.refused ?? 0) + 1;
+    if (refused < MAX_REFUSALS) return [{ ...change, refused }];
+    dropped.push(change);
+    return [];
+  });
+  return { outbox: rest, repaired, dropped };
 }
 
 /** Moves of entries that no longer exist: the database would refuse a link to nothing. */

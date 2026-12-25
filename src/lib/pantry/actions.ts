@@ -36,10 +36,11 @@ export function eat(uses: StockUse[], diaryEntryId: string): Change[] {
   });
 }
 
-/** What was taken for these diary entries and goes back when they are deleted. */
+/** What was taken for these diary entries and goes back when they are deleted. An entry that is gone gave it back. */
 export function returnedUses(entryIds: string[]): StockUse[] {
-  const ids = new Set(entryIds);
-  const { moves, pantry } = getData();
+  const wanted = new Set(entryIds);
+  const { moves, pantry, entries } = getData();
+  const ids = new Set(entries.flatMap((e) => (wanted.has(e.id) ? [e.id] : [])));
   const taken = new Map<string, number>();
   for (const m of moves) {
     if (m.diaryEntryId && ids.has(m.diaryEntryId)) {
@@ -86,8 +87,8 @@ function withMore(
     foodId,
     gramsLeft,
     packageGrams: more.packageGrams,
-    // Back after it was removed from the stock: watch it again.
-    lowThresholdGrams: existing && !wasTakenOff(existing) ? existing.lowThresholdGrams : null,
+    // Back after it was removed from the stock: watch it again. What is still there was not removed.
+    lowThresholdGrams: existing && (gramsLeft > 0 || !wasTakenOff(existing)) ? existing.lowThresholdGrams : null,
     batches: withBatch({ gramsLeft, batches: existing?.batches }, more.grams, more.bestBefore),
     createdAt: existing?.createdAt ?? new Date().toISOString(),
   };
@@ -141,7 +142,11 @@ export const pantryActions = {
 
   /** null = 20% of the package, 0 = never remind. */
   setThreshold(item: PantryItem, lowThresholdGrams: number | null): void {
-    change({ kind: "pantryItem", op: "put", value: { ...item, lowThresholdGrams } });
+    // An item without a package and without reminders counts as removed, see wasTakenOff(). So the most that was
+    // brought home at once becomes the package.
+    const most = Math.max(item.gramsLeft, ...getData().moves.map((m) => (m.itemId === item.id ? m.deltaGrams : 0)));
+    const packageGrams = item.packageGrams ?? (lowThresholdGrams === 0 && most > 0 ? most : null);
+    change({ kind: "pantryItem", op: "put", value: { ...item, lowThresholdGrams, packageGrams } });
   },
 
   /** Date of what has to be eaten first, null = no date. */

@@ -27,7 +27,7 @@ export const en: PrivacyText = {
     {
       title: "Who else sees the data",
       lines: [
-        "Members of your family in the app see the shared stock, the shopping list, the history of the stock and your name. They do not see your diary, weight or targets.",
+        "Members of your family in the app see the shared stock, the shopping list, the history of the stock, your name and what you set aside for a dish: its name and the day. They do not see your diary, weight or targets.",
         "A trainer, if you entered their code, sees your name, targets, names of meals and daily totals, but not single entries, weight or stock.",
         "The administrator of the app runs the database and could technically open the data in it. They do so only to fix a fault or to answer your request.",
       ],
@@ -36,7 +36,7 @@ export const en: PrivacyText = {
       title: "Which services take part",
       lines: [
         "Supabase keeps the database and accounts. Vercel serves the app. Google confirms who you are.",
-        "Cloudflare Workers AI answers when you use the AI: it gets your question, the photo of a label, and the diary entries, targets and stock needed for the answer. Your name, e-mail address and weight are not sent unless you write them in a question. If you connected your own AI (OpenRouter, OpenAI or Claude), the questions go there.",
+        "Cloudflare Workers AI answers when you use the AI: it gets your question, the photo of a label, and the diary entries, targets, recipes and stock needed for the answer. Your name, e-mail address and weight are not sent unless you write them in a question. If you connected your own AI (OpenRouter, OpenAI or Claude), the questions go there.",
         "Open Food Facts and USDA get a barcode or the name of a food, but not who asked. The site of a recipe sees a request from our server, not from you.",
         "Notifications are delivered by the service of your browser or phone (Apple, Google or Mozilla).",
         "Some of these companies are in the USA. Data goes there under EU rules: standard contractual clauses or the EU-US Data Privacy Framework.",

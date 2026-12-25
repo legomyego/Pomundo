@@ -14,7 +14,7 @@ import { addDays, toDateKey } from "@/lib/dates";
 import type { MealTemplate } from "@/lib/templates/types";
 import type { WeightEntry } from "@/lib/weight/types";
 import type { PlanItem } from "@/lib/trainer/types";
-import { changedId, EXTENDED_KINDS, TRACKED_KINDS, type ChangeKind, type PendingChange, type Snapshot } from "./data";
+import { changedId, EXTENDED_KINDS, TRACKED_KINDS, type ChangeKind, type PendingChange, type Refusal, type Snapshot } from "./data";
 import { databaseMealName } from "./import";
 
 // Reading and writing the tables from supabase/migrations.
@@ -65,6 +65,8 @@ export class RemoteError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Of Postgres or PostgREST. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -76,12 +78,19 @@ export class RemoteError extends Error {
   get isRowRejected(): boolean {
     return this.status === 400 || this.status === 403 || this.status === 409;
   }
+  /** The value itself is wrong or belongs to somebody else. A missing column or a right is not the fault of the row. */
+  get isFinal(): boolean {
+    return /^(22|23)/.test(this.code ?? "") || (this.code === "42501" && /row-level security/.test(this.message));
+  }
+  get isLink(): boolean {
+    return this.code === "23503";
+  }
 }
 
 type Result<T> = { data: T; error: { code?: string; message: string } | null; status: number };
 
 function unwrap<T>({ data, error, status }: Result<T>): NonNullable<T> {
-  if (error) throw new RemoteError(status, `${error.code ?? status}: ${error.message}`);
+  if (error) throw new RemoteError(status, `${error.code ?? status}: ${error.message}`, error.code);
   return data as NonNullable<T>;
 }
 
@@ -275,7 +284,8 @@ type RecipeRow = Omit<ReturnType<typeof recipeToRow>, "owner_id"> & {
   recipe_items: { food_id: string; grams: number; position: number }[];
 };
 type PantryItemRow = Omit<ReturnType<typeof pantryItemToRow>, "household_id"> & { grams_left: number };
-type MoveRow = ReturnType<typeof moveToRow>;
+/** Without a user: that person has deleted the account. */
+type MoveRow = Omit<ReturnType<typeof moveToRow>, "user_id"> & { user_id: string | null };
 type ReservationRow = ReturnType<typeof reservationToRow>;
 export type PlanRow = {
   id: string;
@@ -855,19 +865,20 @@ async function send(saver: Saver, changes: PendingChange[]): Promise<void> {
 /**
  * Saves the changes, several rows per request where possible. Repeating it is safe.
  * Changes of tables the database does not have yet stay in the outbox.
- * Returns how many rows the database refused; other failures are thrown.
+ * Returns how many rows the database refused, and those it will never take; other failures are thrown.
  */
 export async function sendChanges(
   saver: Saver,
   pending: PendingChange[],
   onSaved: (changes: PendingChange[]) => void,
-): Promise<number> {
+): Promise<{ rejected: number; refusals: Refusal[] }> {
   const rank = (c: PendingChange) => (c.op === "delete" ? ORDER.length : ORDER.indexOf(c.kind));
   const outbox = pending
     .filter((c) => saver.extended || !EXTENDED_KINDS.includes(c.kind))
     .filter((c) => saver.tracked || !TRACKED_KINDS.includes(c.kind))
     .sort((a, b) => rank(a) - rank(b));
   let rejected = 0;
+  const refusals: Refusal[] = [];
   for (let i = 0; i < outbox.length;) {
     let end = i + 1;
     while (
@@ -894,9 +905,10 @@ export async function sendChanges(
           console.error("The database refused a change:", single.message);
           reportError("sync", single, `${change.op} ${change.kind} refused`);
           rejected++;
+          if (single.isFinal) refusals.push({ changeId: change.changeId, isLink: single.isLink });
         }
       }
     }
   }
-  return rejected;
+  return { rejected, refusals };
 }

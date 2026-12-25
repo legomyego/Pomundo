@@ -26,7 +26,12 @@ export type ShoppingLine = {
 
 type Data = Pick<AppData, "shopping" | "pantry" | "moves">;
 
-export function linesToBuy({ shopping, pantry, moves }: Data, needs: PlanNeeds = NO_NEEDS): ShoppingLine[] {
+/** `skipped` = the plan needs it, but the user has it at home, so running low is no reason to buy it either. */
+export function linesToBuy(
+  { shopping, pantry, moves }: Data,
+  needs: PlanNeeds = NO_NEEDS,
+  skipped: string[] = [],
+): ShoppingLine[] {
   const open = shopping.filter((s) => !s.done);
   const listed = new Set(open.map((s) => s.foodId));
   const line = (own: ShoppingItem | null, stock: PantryItem | null, plannedId?: string): ShoppingLine => {
@@ -51,7 +56,9 @@ export function linesToBuy({ shopping, pantry, moves }: Data, needs: PlanNeeds =
   };
   const stocked = new Set(pantry.map((i) => i.foodId));
   return [
-    ...pantry.filter((i) => (isLow(i) || needs.has(i.foodId)) && !listed.has(i.foodId)).map((i) => line(null, i)),
+    ...pantry
+      .filter((i) => (isLow(i) || needs.has(i.foodId)) && !listed.has(i.foodId) && !skipped.includes(i.foodId))
+      .map((i) => line(null, i)),
     ...[...needs.keys()].filter((id) => !stocked.has(id) && !listed.has(id)).map((id) => line(null, null, id)),
     ...open.map((s) => line(s, pantry.find((i) => i.foodId === s.foodId) ?? null)),
   ];

@@ -100,7 +100,7 @@ export function cookedRatio(recipe: Recipe, dishGrams: number, item: PantryItem,
   return serving && dishGrams > 0 ? (serving * recipe.servings) / dishGrams : 1;
 }
 
-/** What to take when `grams` of the dish are eaten: the dish if it is there, otherwise its ingredients. */
+/** What to take when `grams` of the dish are eaten: the dish as far as it goes, then its ingredients. */
 export function planRecipeStock(
   recipe: Recipe,
   dishGrams: number,
@@ -110,7 +110,12 @@ export function planRecipeStock(
 ): StockPlan[] {
   const item = cookedItem(recipe.id, pantry, foods);
   if (!item) return planIngredients(recipe, dishGrams, grams, pantry, foods);
-  return [{ item, grams: round2(grams * cookedRatio(recipe, dishGrams, item, foods)), converted: null }];
+  const ratio = cookedRatio(recipe, dishGrams, item, foods);
+  const needed = round2(grams * ratio);
+  // More was eaten than what was left of the cooked dish: the rest was made of the products.
+  const fresh = (needed - item.gramsLeft) / ratio;
+  const products = fresh >= 1 ? planIngredients(recipe, dishGrams, fresh, pantry, foods) : [];
+  return [{ item, grams: products.length > 0 ? item.gramsLeft : needed, converted: null }, ...products];
 }
 
 /** The part of the ingredients that went into `grams` of the dish. What is not in stock is left out. */

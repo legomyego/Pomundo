@@ -1,4 +1,4 @@
-// Pomona: push reminders about shopping. A Supabase Edge Function (Deno), not a part of the Next.js app.
+// Pomundo: push reminders about shopping. A Supabase Edge Function (Deno), not a part of the Next.js app.
 // Turn "Verify JWT" off for it: every action checks the caller itself.
 //   setup – makes the keys on the first call and returns the public one
 //   test  – sends a notification to the devices of the signed-in caller
@@ -85,6 +85,16 @@ type Config = Awaited<ReturnType<typeof loadConfig>>;
 
 type Message = { body: string; url: string; tag: string; hours: number };
 
+/** The same for one person of many: a failure is written to the log, and the others still get theirs. */
+async function pushSafely(...args: Parameters<typeof push>): Promise<number> {
+  try {
+    return await push(...args);
+  } catch (e) {
+    console.error("Reminder failed:", e);
+    return 0;
+  }
+}
+
 /** Returns how many devices got it. */
 async function push(config: Config, userId: string, message: Message): Promise<number> {
   const { hours, ...content } = message;
@@ -92,11 +102,12 @@ async function push(config: Config, userId: string, message: Message): Promise<n
   if (error) throw error;
   let sent = 0;
   for (const { endpoint, p256dh, auth } of data as Subscription[]) {
-    if (!PUSH_HOSTS.test(new URL(endpoint).hostname)) continue;
+    // Inside, so that one bad address does not stop the reminders of everybody else.
     try {
+      if (!PUSH_HOSTS.test(new URL(endpoint).hostname)) continue;
       await webpush.sendNotification(
         { endpoint, keys: { p256dh, auth } },
-        JSON.stringify({ title: "Pomona", ...content }),
+        JSON.stringify({ title: "Pomundo", ...content }),
         {
           vapidDetails: { subject: CONTACT, publicKey: config.publicKey, privateKey: config.privateKey },
           TTL: hours * 3600,
@@ -170,13 +181,13 @@ Deno.serve(async (request) => {
       }
       let sent = 0;
       for (const [userId, { text, url }] of messages) {
-        sent += await push(config, userId, { body: text, url, tag: "shopping", hours: 6 });
+        sent += await pushSafely(config, userId, { body: text, url, tag: "shopping", hours: 6 });
       }
       // A separate one: it has its own hour and is of no use the next morning.
       const empty = await take<EmptyDiary>("take_due_diary");
       for (const { user_id, locale } of empty) {
         const body = (TEXTS[locale] ?? TEXTS.ru).diary;
-        sent += await push(config, user_id, { body, url: "/", tag: "diary", hours: 3 });
+        sent += await pushSafely(config, user_id, { body, url: "/", tag: "diary", hours: 3 });
       }
       return reply({ users: messages.size + empty.length, sent });
     }

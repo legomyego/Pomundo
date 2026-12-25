@@ -2,6 +2,7 @@
 // schema.org data, either JSON-LD or microdata, so nothing here depends on a particular site. For the others the list
 // of products is looked for in the text.
 
+import { closingOf, firstElement, tagsOf, withoutElements, withoutTags } from "./html";
 import { findProductList, withoutComments } from "./page-list";
 
 export type PageRecipe = {
@@ -37,8 +38,8 @@ function decode(text: string): string {
 
 /** Text without tags. Some sites encode it twice. */
 function clean(html: string): string {
-  const once = decode(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " "));
-  return decode(once.replace(/<\/?[a-z][^>]*>/gi, " "))
+  const once = decode(withoutTags(withoutElements(html, ["script", "style"])));
+  return decode(withoutTags(once, true))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -55,12 +56,13 @@ function toServings(value: unknown): number | null {
 }
 
 /** Steps come as text, a list of texts, HowToStep, or sections of steps. */
-function toSteps(value: unknown): string[] {
+function toSteps(value: unknown, depth = 0): string[] {
+  if (depth > 6) return [];
   return toList(value)
     .flatMap((v) => {
       if (typeof v === "string") return v.split(/\n+|<br\s*\/?>|<\/p>|<\/li>/i).map(clean);
       if (!isObject(v)) return [];
-      if (v.itemListElement) return toSteps(v.itemListElement);
+      if (v.itemListElement) return toSteps(v.itemListElement, depth + 1);
       return [clean(String(v.text ?? v.name ?? ""))];
     })
     .filter(Boolean);
@@ -99,8 +101,20 @@ function parseJson(text: string): unknown {
   return null;
 }
 
+/** What is in the scripts with the data for search engines. */
+function* jsonLd(html: string): Generator<string> {
+  let from = 0;
+  for (const tag of tagsOf(html)) {
+    if (tag.start < from || tag.name !== "script" || tag.isClosing) continue;
+    const end = closingOf(html, "script", tag.end);
+    if (end < 0) return;
+    if (/application\/ld\+json/i.test(tag.text)) yield html.slice(tag.end, end);
+    from = end;
+  }
+}
+
 function fromJsonLd(html: string): PageRecipe | null {
-  for (const [, body] of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const body of jsonLd(html)) {
     const recipe = findRecipe(parseJson(body));
     if (!recipe) continue;
     const lines = toList(recipe.recipeIngredient ?? recipe.ingredients);
@@ -116,48 +130,60 @@ function fromJsonLd(html: string): PageRecipe | null {
   return null;
 }
 
-const VOID = /^(meta|link|img|input|br|hr)$/i;
+const VOID = /^(meta|link|img|input|br|hr)$/;
+/** Elements may be inside of each other, so the same text could be read again and again. */
+const MAX_ELEMENTS_LENGTH = 1_000_000;
 
-/** What is inside of the elements with this itemprop. */
-function microdata(html: string, prop: string): string[] {
-  const found: string[] = [];
-  const open = new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*\\bitemprop\\s*=\\s*["']?(?:${prop})(?=["'\\s>/])[^>]*>`, "gi");
-  for (const m of html.matchAll(open)) {
-    const [tag, name] = m;
-    const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
-    if (content || VOID.test(name)) {
-      found.push(content?.[1] ?? content?.[2] ?? "");
+type Element = { props: string; tag: string; name: string; start: number; end: number };
+
+/** Elements with an itemprop. `end` is at the closing tag of the element, over the same tags inside of it. */
+function microdataElements(html: string): Element[] {
+  const found: Element[] = [];
+  const open = new Map<string, (Element | null)[]>();
+  for (const { name, isClosing, text, start, end } of tagsOf(html)) {
+    if (isClosing) {
+      const element = open.get(name)?.pop();
+      if (element) element.end = start;
       continue;
     }
-    // Up to the closing tag of the same element, over the same tags inside of it.
-    const start = m.index + tag.length;
-    const tags = new RegExp(`<(/?)${name}\\b[^>]*>`, "gi");
-    tags.lastIndex = start;
-    let depth = 1;
-    let end = html.length;
-    for (let t = tags.exec(html); t; t = tags.exec(html)) {
-      depth += t[1] ? -1 : 1;
-      if (depth === 0) {
-        end = t.index;
-        break;
-      }
-    }
-    found.push(html.slice(start, end));
+    const props = /\bitemprop\s*=\s*["']?([\w-]+)(?=["'\s>/])/i.exec(text)?.[1];
+    const element = props ? { props, tag: text, name, start: end, end: html.length } : null;
+    if (element) found.push(element);
+    if (VOID.test(name)) continue;
+    const same = open.get(name);
+    if (same) same.push(element);
+    else open.set(name, [element]);
   }
   return found;
+}
+
+/** What is inside of the elements with this itemprop. */
+function microdata(html: string, elements: Element[], ...props: string[]): string[] {
+  let left = MAX_ELEMENTS_LENGTH;
+  return elements
+    .filter((e) => props.includes(e.props))
+    .flatMap(({ tag, name, start, end }) => {
+      const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+      if (content || VOID.test(name)) return [content?.[1] ?? content?.[2] ?? ""];
+      if (left <= 0) return [];
+      const inside = html.slice(start, Math.min(end, start + left));
+      left -= inside.length;
+      return [inside];
+    });
 }
 
 function fromMicrodata(html: string): PageRecipe | null {
   const from = html.search(/itemtype\s*=\s*["']?https?:\/\/schema\.org\/Recipe\b/i);
   if (from < 0) return null;
   const recipe = html.slice(from);
-  const ingredients = texts(microdata(recipe, "recipeIngredient|ingredients"));
+  const elements = microdataElements(recipe);
+  const ingredients = texts(microdata(recipe, elements, "recipeIngredient", "ingredients"));
   if (ingredients.length === 0) return null;
   return {
-    name: texts(microdata(recipe, "name"))[0] ?? "",
-    servings: toServings(texts(microdata(recipe, "recipeYield"))),
+    name: texts(microdata(recipe, elements, "name"))[0] ?? "",
+    servings: toServings(texts(microdata(recipe, elements, "recipeYield"))),
     ingredients,
-    steps: microdata(recipe, "recipeInstructions").flatMap(toSteps),
+    steps: microdata(recipe, elements, "recipeInstructions").flatMap((text) => toSteps(text)),
   };
 }
 
@@ -166,8 +192,7 @@ function fromText(html: string): PageRecipe | null {
   const found = findProductList(html, clean);
   if (!found) return null;
   const page = withoutComments(html);
-  const title = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(page) ?? /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(page);
-  return { name: clean(title?.[1] ?? ""), ...found, steps: [] };
+  return { name: clean(firstElement(page, "h1") ?? firstElement(page, "title") ?? ""), ...found, steps: [] };
 }
 
 const orNull = (recipe: PageRecipe | null) => (recipe && recipe.ingredients.length > 0 ? recipe : null);

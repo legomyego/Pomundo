@@ -66,9 +66,12 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
     end.current?.scrollIntoView({ block: "end" });
   }, [exchanges.length, asking, error]);
 
-  function update(next: Exchange[]) {
-    setExchanges(next);
-    saveExchanges(data.ownerId, next);
+  /** The answer comes seconds later, and by then a proposal above it may have been added. */
+  const latest = useRef(exchanges);
+  function update(change: (all: Exchange[]) => Exchange[]) {
+    latest.current = change(latest.current);
+    setExchanges(latest.current);
+    saveExchanges(data.ownerId, latest.current);
   }
 
   async function send(text: string) {
@@ -88,7 +91,7 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
     const { text: reply, raw } = splitAnswer(answer.result);
     const stateWords = { raw: tf("stateWords.raw"), dry: tf("stateWords.dry"), cooked: tf("stateWords.cooked") };
     const proposal = resolveProposal(raw, context, data, foods, catalog, stateWords);
-    update([...exchanges, { id: newId(), question, answer: reply, proposal, addedIds: null }]);
+    update((all) => [...all, { id: newId(), question, answer: reply, proposal, addedIds: null }]);
   }
 
   return (
@@ -101,7 +104,7 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
             aria-label={t("newChat")}
             disabled={asking !== null}
             onClick={() => {
-              update([]);
+              update(() => []);
               setError(null);
             }}
           >
@@ -140,7 +143,7 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
                 data={data}
                 foods={foods}
                 mealName={mealName}
-                onChange={(addedIds) => update(exchanges.map((x) => (x.id === e.id ? { ...x, addedIds } : x)))}
+                onChange={(addedIds) => update((all) => all.map((x) => (x.id === e.id ? { ...x, addedIds } : x)))}
               />
             )}
             {!e.answer && !e.proposal && <p className="text-muted-foreground text-sm">{t("empty")}</p>}

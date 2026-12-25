@@ -26,7 +26,7 @@ export type PantryMove = {
   diaryEntryId: string | null;
   /** Paid for the whole purchase, in cents. */
   priceCents: number | null;
-  /** Who did it. null = the user of this browser, not saved yet. */
+  /** Who did it. null = not saved yet, or that person has deleted the account. */
   userId: string | null;
   createdAt: string; // ISO
 };

@@ -22,13 +22,18 @@ export async function POST(request: Request) {
     if (!name || name.length > MAX_FOOD_NAME_CHARS || !isLocale(locale)) return aiProblem("invalid");
 
     let databaseFailed = false;
-    const search = (query: string) =>
-      searchUsda(query).catch((e) => {
+    const search = async (query: string) => {
+      try {
+        // Counted also when the user pays for the AI: the key of the database is ours.
+        if ((await takeRequest("food_name")) !== "ok") throw new Error("the limit of the day");
+        return await searchUsda(query);
+      } catch (e) {
         console.error("Food search failed:", e);
         databaseFailed = true;
         // Counts as a failure of the service, so the request of the user is given back.
         throw new AiError("unavailable");
-      });
+      }
+    };
 
     const translateAndSearch = async (connection: Connection): Promise<FoundFoods> => {
       const askOnce = (content: string) => ask(connection, { turns: [{ role: "user", content }], temperature: 0 });
@@ -52,7 +57,6 @@ export async function POST(request: Request) {
 
     // No AI: not set up, or out of requests for today.
     if (!parseEnglish(name)) return answer({ status: "done", translated: false, foods: [] });
-    if ((await takeRequest("food_name")) !== "ok") return answer({ status: "busy" });
     try {
       return answer({ status: "done", translated: false, foods: (await search(name)).slice(0, MAX_FOUND) });
     } catch {

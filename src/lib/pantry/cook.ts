@@ -12,7 +12,7 @@ import { change, getData } from "@/lib/store/store";
 import { move } from "./actions";
 import { withBatch } from "./expiry";
 import { pantryItemId } from "./ids";
-import { spendReservations } from "./reserve";
+import { restoreReservations, spendReservations } from "./reserve";
 import { planIngredients, toStockUse, type StockPlan } from "./stock";
 import type { PantryItem, PantryMove } from "./types";
 
@@ -110,10 +110,11 @@ export function cook(cooking: Cooking, foods: FoodIndex): void {
     { kind: "pantryItem", op: "put", value: item },
     ...uses.map((u) => move({ itemId: u.itemId, deltaGrams: -u.grams, reason: "eaten", createdAt: now })),
     move({ itemId: item.id, deltaGrams: grams, reason: "purchase", createdAt: now }),
-    ...spendReservations(recipe.id, uses),
+    ...spendReservations(recipe.id, uses, cookingKey(item.id, now)),
   );
 }
 
+const cookingKey = (itemId: string, at: string) => `${itemId}|${Date.parse(at)}`;
 const sameTime = (a: PantryMove, b: PantryMove) => Date.parse(a.createdAt) === Date.parse(b.createdAt);
 const isIngredientMove = (m: PantryMove) => m.reason === "eaten" && m.diaryEntryId === null;
 
@@ -146,5 +147,6 @@ export function undoCooking(item: PantryItem): void {
       .filter((m) => isIngredientMove(m) && sameTime(m, cooked))
       .map((m) => move({ itemId: m.itemId, deltaGrams: -m.deltaGrams, reason: "adjustment" })),
     move({ itemId: item.id, deltaGrams: -item.gramsLeft, reason: "adjustment" }),
+    ...restoreReservations([cookingKey(item.id, cooked.createdAt)]),
   );
 }

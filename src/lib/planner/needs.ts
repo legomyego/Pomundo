@@ -60,17 +60,19 @@ export function shareStock(
     const ratio = recipe ? cookedRatio(recipe, recipeFacts(recipe, foods).grams, cooked, foods) : 1;
     const ready = cooked ? Math.min(cooked.gramsLeft / ratio, item.grams) : 0;
     if (cooked) take(cooked.id, ready * ratio);
-    if (item.grams - ready < 1) return [];
+    // "none": it is cooked already, so nothing more is taken and nothing is bought.
+    if (item.grams - ready < 1 || item.buy === "none") return [];
     return products(item, item.grams - ready, recipes, foods).flatMap((need) => {
       const food = foods.get(need.foodId);
-      if (food && (isWater(food) || isDish(food))) return [];
+      if (food && isWater(food)) return [];
       const plan = food ? planStock(food, need.grams, pantry, foods) : null;
       // The stock may be of the dry product when the recipe has the cooked one.
       const grams = plan?.grams ?? need.grams;
       const taken = plan ? Math.min(grams, plan.item.gramsLeft) : 0;
       if (plan) take(plan.item.id, taken);
       const rest = grams - taken;
-      if (rest < 1) return [];
+      // A cooked dish is not sold, but the next meal must not get the same portion.
+      if (rest < 1 || (food && isDish(food))) return [];
       return [plan ? { foodId: plan.item.foodId, grams: rest } : asBought(food, { ...need, grams: rest }, foods)];
     });
   });
@@ -94,11 +96,11 @@ export const openPlans = (planned: PlannedMeal[], today: string): PlannedMeal[] 
 
 /** What each planned meal from today on lacks at home, by its id. Earlier days take the stock first. */
 export function planLacks(data: Data, foods: FoodIndex, today: string): PlanLacks {
-  const planned = openPlans(data.planned, today).filter((p) => p.buy !== "none");
+  const planned = openPlans(data.planned, today);
   if (planned.length === 0) return NO_LACKS;
   const stock = stockForDishes(data, planned.map((p) => p.recipeId));
   const { missing } = shareStock(planned, stock, data.recipes, foods);
-  return new Map(planned.map((p, i) => [p.id, { name: p.name, missing: missing[i] }]));
+  return new Map(planned.flatMap((p, i) => (p.buy === "none" ? [] : [[p.id, { name: p.name, missing: missing[i] }]])));
 }
 
 /** What has to be bought for the plan, by food. */

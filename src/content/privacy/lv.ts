@@ -27,7 +27,7 @@ export const lv: PrivacyText = {
     {
       title: "Kas vēl redz datus",
       lines: [
-        "Jūsu ģimenes locekļi lietotnē redz kopīgos krājumus, pirkumu sarakstu, krājumu vēsturi un jūsu vārdu. Dienasgrāmatu, svaru un normas viņi neredz.",
+        "Jūsu ģimenes locekļi lietotnē redz kopīgos krājumus, pirkumu sarakstu, krājumu vēsturi, jūsu vārdu un to, ko atlikāt ēdienam: ēdiena nosaukumu un dienu. Dienasgrāmatu, svaru un normas viņi neredz.",
         "Treneris, ja esat ievadījuši viņa kodu, redz vārdu, normas, ēdienreižu nosaukumus un dienu kopsummas. Atsevišķus ierakstus, svaru un krājumus viņš neredz.",
         "Lietotnes administrators pārvalda datubāzi un tehniski var atvērt tajā esošos datus. Viņš to dara tikai, lai novērstu kļūmi vai izpildītu jūsu lūgumu.",
       ],
@@ -36,7 +36,7 @@ export const lv: PrivacyText = {
       title: "Kādi pakalpojumi ir iesaistīti",
       lines: [
         "Supabase glabā datubāzi un kontus. Vercel nodrošina lietotnes darbību tīmeklī. Google apstiprina ieeju.",
-        "Cloudflare Workers AI atbild, kad izmantojat mākslīgo intelektu: tam tiek nosūtīts jūsu jautājums, etiķetes foto, atbildei vajadzīgie dienasgrāmatas ieraksti, normas un krājumi. Vārds, e-pasts un svars netiek sūtīti, ja vien neierakstāt tos jautājumā. Ja esat pieslēguši savu mākslīgo intelektu (OpenRouter, OpenAI vai Claude), jautājumi tiek sūtīti tam.",
+        "Cloudflare Workers AI atbild, kad izmantojat mākslīgo intelektu: tam tiek nosūtīts jūsu jautājums, etiķetes foto, atbildei vajadzīgie dienasgrāmatas ieraksti, normas, receptes un krājumi. Vārds, e-pasts un svars netiek sūtīti, ja vien neierakstāt tos jautājumā. Ja esat pieslēguši savu mākslīgo intelektu (OpenRouter, OpenAI vai Claude), jautājumi tiek sūtīti tam.",
         "Open Food Facts un USDA saņem svītrkodu vai produkta nosaukumu, bet neuzzina, kas jautāja. Receptes vietne redz mūsu servera, nevis jūsu pieprasījumu.",
         "Paziņojumus piegādā jūsu pārlūka vai tālruņa pakalpojums (Apple, Google vai Mozilla).",
         "Daļa šo uzņēmumu atrodas ASV. Dati turp tiek nodoti pēc ES noteikumiem: ar līguma standartklauzulām vai EU-US Data Privacy Framework.",

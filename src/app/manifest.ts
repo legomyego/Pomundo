@@ -3,8 +3,8 @@ import { PAGE_COLORS } from "@/lib/theme-script";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Pomona",
-    short_name: "Pomona",
+    name: "Pomundo",
+    short_name: "Pomundo",
     description: "Дневник калорий и домашние запасы",
     lang: "ru",
     start_url: "/",

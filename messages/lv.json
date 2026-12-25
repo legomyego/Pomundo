@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Pomona",
+    "name": "Pomundo",
     "description": "Kaloriju dienasgrāmata un mājas krājumi"
   },
   "nav": {
@@ -312,7 +312,8 @@
     "syncing": "Saglabā…",
     "synced": "Saglabāts datubāzē.",
     "offline": "Nav savienojuma. Ieraksti tiks saglabāti datubāzē, kad būs internets.",
-    "error": "Neizdevās saglabāt datubāzē. Ieraksti pagaidām ir šajā pārlūkā."
+    "error": "Neizdevās saglabāt datubāzē. Ieraksti pagaidām ir šajā pārlūkā.",
+    "refused": "Datubāze nepieņēma vienu no ierakstiem, un tas ir noņemts. Pārbaudiet pēdējās izmaiņas."
   },
   "import": {
     "title": "Imports no tabulas",
@@ -741,7 +742,7 @@
     "weigh": "Vēl par agru rēķināt. Svēršanās reizes: {weighings} no {needWeighings}, dienas starp pirmo un pēdējo: {days} no {needDays}.",
     "diary": "Svēršanās reižu pietiek, bet dienasgrāmata pilnībā aizpildīta tikai {logged} no {days} dienām. Aprēķinam vajag vismaz 70%.",
     "noisy": "Svars pagaidām pārāk svārstās, precīzu secinājumu izdarīt nevar. Turpiniet svērties, vislabāk katru rītu.",
-    "how": "Kad datu pietiks, Pomona salīdzinās svaru ar apēsto un ieteiks precizēt normu. Parasti tam vajag divas trīs nedēļas. Pati norma nemainās.",
+    "how": "Kad datu pietiks, Pomundo salīdzinās svaru ar apēsto un ieteiks precizēt normu. Parasti tam vajag divas trīs nedēļas. Pati norma nemainās.",
     "spent": "≈ {kcal} kcal dienā",
     "error": "Ar tik daudz kalorijām svars nemainītos. Kļūda aptuveni ±{error} kcal.",
     "why": "{days} dienās jūs vidēji apēdāt {eaten} kcal dienā, un svars mainījās par {change} kg nedēļā.",
@@ -1000,7 +1001,7 @@
     "cardTitle": "MI",
     "freeHint": "Saruna un etiķešu lasīšana ir bez maksas. Pieprasījumu skaits dienā ir neliels un kopīgs sarunai un etiķetēm.",
     "connectOwn": "Pieslēgt savu MI",
-    "ownHint": "Tad pieprasījumi iet caur jūsu kontu un Pomona dienas limita nav. Atslēga tiek glabāta šifrēta, lietotnē to redzēt nevar.",
+    "ownHint": "Tad pieprasījumi iet caur jūsu kontu un Pomundo dienas limita nav. Atslēga tiek glabāta šifrēta, lietotnē to redzēt nevar.",
     "openrouter": "Pieslēgties ar OpenRouter",
     "openrouterHint": "Ir bezmaksas modeļi ar savu dienas limitu. To īpašnieki var mācīties no jūsu pieprasījumiem.",
     "openrouterFailed": "OpenRouter nepieslēdzās. Mēģiniet vēlreiz.",
@@ -1021,7 +1022,7 @@
     "connecting": "Pārbaudu atslēgu…",
     "connected": "Pieslēgts {provider}, atslēga beidzas ar {hint}.",
     "disconnect": "Atvienot",
-    "disconnectHint": "Atslēga tiks dzēsta no Pomona. Pati atslēga paliks derīga, to var atsaukt pakalpojuma kontā.",
+    "disconnectHint": "Atslēga tiks dzēsta no Pomundo. Pati atslēga paliks derīga, to var atsaukt pakalpojuma kontā.",
     "problems": {
       "signed_out": "MI darbojas pēc pieslēgšanās. Pieslēdzieties profilā.",
       "not_configured": "MI vēl nav iestatīts: serverī nav atslēgas.",
@@ -1127,7 +1128,7 @@
     "deleteWord": "dzēst",
     "deleteFailed": "Neizdevās izdzēst. Pārbaudiet internetu un mēģiniet vēlreiz.",
     "cancel": "Atcelt",
-    "open": "Atvērt Pomona"
+    "open": "Atvērt Pomundo"
   },
   "setup": {
     "step": "{step}. solis no {count}",
@@ -1136,7 +1137,7 @@
       "title": "Pirms sākam",
       "hint": "Svars, mērījumi un uzturs liecina par veselību, tāpēc ir vajadzīga jūsu piekrišana.",
       "adult": "Man ir vismaz 18 gadu.",
-      "agree": "Es piekrītu, ka Pomona glabā un apstrādā manus datus par uzturu, svaru, mērījumiem un normu tā, kā aprakstīts <link>privātuma politikā</link>.",
+      "agree": "Es piekrītu, ka Pomundo glabā un apstrādā manus datus par uzturu, svaru, mērījumiem un normu tā, kā aprakstīts <link>privātuma politikā</link>.",
       "withdraw": "Piekrišanu var atsaukt jebkurā brīdī: dzēsiet kontu sadaļā “Profils un norma”.",
       "next": "Turpināt"
     },
@@ -1153,7 +1154,7 @@
       "remove": "Dzēst: {name}",
       "add": "Pievienot ēdienreizi",
       "placeholder": "Piemēram, uzkoda",
-      "install": "Lai Pomona atvērtos kā lietotne, Safari nospiediet “Kopīgot” un pēc tam “Pievienot sākuma ekrānam”.",
+      "install": "Lai Pomundo atvērtos kā lietotne, Safari nospiediet “Kopīgot” un pēc tam “Pievienot sākuma ekrānam”.",
       "back": "Atpakaļ",
       "done": "Gatavs"
     }
@@ -1173,7 +1174,7 @@
     "noPolicy": "Privātuma politikā vēl nav norādīts, kas atbild par datiem. Pirms ielūdzat cilvēkus, pievienojiet Vercel mainīgos OPERATOR_NAME un OPERATOR_EMAIL un veiciet Redeploy."
   },
   "join": {
-    "title": "Jūs ielūdza uz Pomona",
+    "title": "Jūs ielūdza uz Pomundo",
     "text": "Šī ir uztura, svara un mājas krājumu dienasgrāmata. Ieejai vajadzīgs Google konts.",
     "code": "Ielūguma kods",
     "email": "Jūsu Google e-pasts",
@@ -1198,7 +1199,7 @@
   },
   "signInCode": {
     "title": "Atlicis viens solis",
-    "text": "Nokopējiet kodu, aizveriet šo logu, atgriezieties lietotnē Pomona un ielīmējiet kodu zem pogas “Ieiet ar Google”.",
+    "text": "Nokopējiet kodu, aizveriet šo logu, atgriezieties lietotnē Pomundo un ielīmējiet kodu zem pogas “Ieiet ar Google”.",
     "copy": "Kopēt kodu",
     "copied": "Nokopēts",
     "warning": "Nevienam nesūtiet šo kodu: ar to var ieiet jūsu kontā. Tas der 5 minūtes.",

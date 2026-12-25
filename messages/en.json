@@ -66,7 +66,12 @@
     "kcalLeft": "kcal left of {target}",
     "kcalOver": "kcal over the target of {target}",
     "eatenShare": "{percent}% of the calorie target eaten",
-    "saveRecipe": "Save as a recipe"
+    "saveRecipe": "Save as a recipe",
+    "pickDay": "Choose a day",
+    "pickDayHint": "A dot marks the days that have entries.",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "hasEntries": "has entries"
   },
   "copy": {
     "title": "Copy to another day",
@@ -78,7 +83,20 @@
     "meal": "Meal",
     "submit": "Copy",
     "done": "Copied: {day}, {meal}",
-    "open": "Open"
+    "open": "Open",
+    "toToday": "Copy to today",
+    "doneToday": "Copied to today: {name}"
+  },
+  "fromDay": {
+    "open": "From another day",
+    "title": "From another day: {meal}",
+    "hint": "Tap a dish or add the whole meal. The products are taken from the pantry.",
+    "search": "Find a dish",
+    "addAll": "Add all",
+    "addAllOf": "Add all: {meal}, {day}",
+    "empty": "Nothing is recorded on other days yet.",
+    "notFound": "There is no such dish on the days before.",
+    "more": "Show more days"
   },
   "scanner": {
     "hint": "Point the camera at the barcode, it is read automatically.",
@@ -571,7 +589,7 @@
     "source": "WHO recommendations"
   },
   "sharing": {
-    "codeHint": "The code is valid for 7 days and works once. Give it to the person, who enters it on their Profile page.",
+    "codeHint": "The code is valid for 7 days and works once. Give it to the person, who enters it in their Family and trainer section.",
     "problem": {
       "no_code": "There is no such code, or it is no longer valid.",
       "not_synced": "The changes have to be saved to the database first. Check the connection and try again.",

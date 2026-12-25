@@ -14,14 +14,16 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { BookmarkPlus, ChevronLeft, ChevronRight, Plus, Repeat2, Sparkles } from "lucide-react";
+import { BookmarkPlus, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plus, Repeat2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AddEntryDialog } from "@/components/diary/add-entry-dialog";
+import { CalendarDialog } from "@/components/diary/calendar-dialog";
 import { CopyDialog, type CopySource } from "@/components/diary/copy-dialog";
 import { DayExtras } from "@/components/diary/day-extras";
 import { DaySummary } from "@/components/diary/day-summary";
 import { DeleteMealDialog } from "@/components/diary/delete-meal-dialog";
 import { DishEditor, loadOpenDish, newDish, type OpenDish } from "@/components/diary/dish-editor";
+import { FromDayDialog } from "@/components/diary/from-day-dialog";
 import { MealCard } from "@/components/diary/meal-card";
 import { useMealName } from "@/components/diary/meal-name";
 import { FoodAmount, RecipeAmount } from "@/components/diary/entry-amount";
@@ -62,6 +64,7 @@ function Diary({ state }: { state: AppData }) {
   const tr = useTranslations("restDay");
   const tt = useTranslations("templates");
   const td = useTranslations("dish");
+  const tc = useTranslations("copy");
   const format = useFormatter();
   const foods = useFoodIndex(state);
   const { lacks } = useShopping(state);
@@ -83,8 +86,11 @@ function Diary({ state }: { state: AppData }) {
   const [copying, setCopying] = useState<CopySource | null>(null);
   /** mealId = null: templates of the whole day. */
   const [templates, setTemplates] = useState<(TemplatePlace & { mealId: string | null }) | null>(null);
-  /** What was just added with one tap, to take it back. */
-  const [added, setAdded] = useState<{ date: string; ids: string[]; text: string } | null>(null);
+  /** What was just added with one tap, to take it back. Shown on `date`: in the meal, or above all if there is none. */
+  const [added, setAdded] = useState<{ date: string; mealId: string | null; ids: string[]; text: string } | null>(null);
+  /** The meal that gets food of another day. */
+  const [fillingFromDay, setFillingFromDay] = useState<MealSlot | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   /** The entry just deleted, to bring it back. */
   const [deleted, setDeleted] = useState<DeletedEntry | null>(null);
   const [deleting, setDeleting] = useState<MealSlot | null>(null);
@@ -120,6 +126,7 @@ function Diary({ state }: { state: AppData }) {
   const dayEntries = state.entries.filter((e) => e.date === date);
   const eaten = sumMacros(dayEntries);
   const before = state.entries.filter((e) => e.date === addDays(date, -1));
+  const hasOtherDays = state.entries.some((e) => e.date <= today && e.date !== date);
   const target = state.profile.targets ?? DEFAULT_TARGETS;
   // A day that is over, or a database without the plan, leaves only one meal at a time out of the stock.
   const canPlan = date >= today && canExtend(state);
@@ -142,9 +149,26 @@ function Diary({ state }: { state: AppData }) {
   }
 
   function fill(items: TemplateItem[], mealId: string | null, text: string) {
-    setAdded({ date, ids: addAgain(items, date, mealId, foods), text });
+    setAdded({ date, mealId, ids: addAgain(items, date, mealId, foods), text: tt("added", { name: text }) });
     setTemplates(null);
+    setFillingFromDay(null);
   }
+
+  function copyToToday(entries: DiaryEntry[], meal: MealSlot) {
+    const name = entries.length === 1 ? (entries[0].note ?? t("quickEntry")) : mealName(meal);
+    const ids = addAgain(entries, today, meal.id, foods);
+    setAdded({ date, mealId: meal.id, ids, text: tc("doneToday", { name }) });
+  }
+
+  const addedNotice = added && (
+    <UndoNotice
+      text={added.text}
+      onUndo={() => {
+        diaryActions.deleteEntries(added.ids);
+        setAdded(null);
+      }}
+    />
+  );
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
@@ -163,15 +187,17 @@ function Diary({ state }: { state: AppData }) {
             <Button variant="ghost" size="icon" aria-label={t("prevDay")} onClick={() => setDate(addDays(date, -1))}>
               <ChevronLeft />
             </Button>
-            <button type="button" className="text-center" onClick={() => setDate(today)}>
+            <button type="button" className="rounded-lg px-3 text-center" onClick={() => setCalendarOpen(true)}>
               <h1 className="text-xl font-bold">
                 {date === today
                   ? t("today")
                   : format.dateTime(fromDateKey(date), { weekday: "long" }).replace(/^./, (c) => c.toUpperCase())}
               </h1>
-              <p className="text-hero-muted text-sm">
+              <p className="text-hero-muted flex items-center justify-center gap-1.5 text-sm">
+                <CalendarDays className="size-4 shrink-0" aria-hidden />
                 {format.dateTime(fromDateKey(date), { day: "numeric", month: "long", year: "numeric" })}
               </p>
+              <span className="sr-only">{t("pickDay")}</span>
             </button>
             <Button variant="ghost" size="icon" aria-label={t("nextDay")} onClick={() => setDate(addDays(date, 1))}>
               <ChevronRight />
@@ -184,23 +210,7 @@ function Diary({ state }: { state: AppData }) {
 
       <WaterCard data={state} date={date} />
 
-      {added?.date === date && (
-        <div className="bg-muted flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
-          <p className="min-w-0 flex-1 break-words" role="status">
-            {tt("added", { name: added.text })}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              diaryActions.deleteEntries(added.ids);
-              setAdded(null);
-            }}
-          >
-            {tt("undo")}
-          </Button>
-        </div>
-      )}
+      {added?.date === date && added.mealId === null && addedNotice}
 
       {dishSaved?.date === date && (
         <div className="bg-muted flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
@@ -277,6 +287,8 @@ function Diary({ state }: { state: AppData }) {
                     entries: dayEntries.filter((e) => e.mealId === meal.id),
                   })
                 }
+                onCopyToToday={date === today ? undefined : (entries) => copyToToday(entries, meal)}
+                onFromDay={() => setFillingFromDay(meal)}
                 onSaveRecipe={recipeSaver(
                   meal,
                   dayEntries.filter((e) => e.mealId === meal.id),
@@ -293,6 +305,8 @@ function Diary({ state }: { state: AppData }) {
                 quickAdd={
                   <QuickAdd
                     before={before.filter((e) => e.mealId === meal.id)}
+                    hasOtherDays={hasOtherDays}
+                    onFromDay={() => setFillingFromDay(meal)}
                     hasTemplates={state.templates.some((x) => x.kind === "meal")}
                     onSame={(items) => fill(items, meal.id, `${mealName(meal)}, ${tt("same").toLowerCase()}`)}
                     onTemplates={() =>
@@ -309,24 +323,19 @@ function Diary({ state }: { state: AppData }) {
                   setCopying({ date, mealId: meal.id, title: entry.note ?? t("quickEntry"), entries: [entry] })
                 }
                 onDeleteEntry={(id) => setDeleted(diaryActions.deleteEntry(id))}
-                deleted={
-                  deleted?.entry.date === date && deleted.entry.mealId === meal.id ? (
-                    <div className="bg-muted mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
-                      <p className="min-w-0 flex-1 break-words" role="status">
-                        {t("entryDeleted", { name: deleted.entry.note ?? t("quickEntry") })}
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
+                notice={
+                  <>
+                    {added?.date === date && added.mealId === meal.id && addedNotice}
+                    {deleted?.entry.date === date && deleted.entry.mealId === meal.id && (
+                      <UndoNotice
+                        text={t("entryDeleted", { name: deleted.entry.note ?? t("quickEntry") })}
+                        onUndo={() => {
                           diaryActions.restoreEntry(deleted);
                           setDeleted(null);
                         }}
-                      >
-                        {tt("undo")}
-                      </Button>
-                    </div>
-                  ) : null
+                      />
+                    )}
+                  </>
                 }
               />
             ))}
@@ -395,6 +404,29 @@ function Diary({ state }: { state: AppData }) {
         onSave={(entry) => addingTo && diaryActions.addEntry({ ...entry, date, mealId: addingTo.id })}
       />
 
+      <CalendarDialog
+        open={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        date={date}
+        today={today}
+        entries={state.entries}
+        onPick={(day) => {
+          setDate(day);
+          setCalendarOpen(false);
+        }}
+      />
+
+      <FromDayDialog
+        meal={fillingFromDay}
+        onClose={() => setFillingFromDay(null)}
+        entries={state.entries}
+        meals={state.meals}
+        date={date}
+        today={today}
+        mealName={mealName}
+        onAdd={(items, name) => fillingFromDay && fill(items, fillingFromDay.id, name)}
+      />
+
       <CopyDialog
         data={state}
         source={copying}
@@ -424,26 +456,50 @@ function Diary({ state }: { state: AppData }) {
   );
 }
 
+/** Says what was done and offers to take it back. */
+function UndoNotice({ text, onUndo }: { text: string; onUndo: () => void }) {
+  const tt = useTranslations("templates");
+  return (
+    <div className="bg-muted mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
+      <p className="min-w-0 flex-1 break-words" role="status">
+        {text}
+      </p>
+      <Button variant="outline" size="sm" onClick={onUndo}>
+        {tt("undo")}
+      </Button>
+    </div>
+  );
+}
+
 type QuickAddProps = {
   /** The same meal the day before. */
   before: DiaryEntry[];
+  hasOtherDays: boolean;
   hasTemplates: boolean;
+  onFromDay: () => void;
   onSame: (items: DiaryEntry[]) => void;
   onTemplates: () => void;
 };
 
 /** One-tap ways to fill an empty meal. */
-function QuickAdd({ before, hasTemplates, onSame, onTemplates }: QuickAddProps) {
+function QuickAdd({ before, hasOtherDays, hasTemplates, onSame, onFromDay, onTemplates }: QuickAddProps) {
   const t = useTranslations("diary");
   const tt = useTranslations("templates");
+  const tf = useTranslations("fromDay");
   const format = useFormatter();
-  if (before.length === 0 && !hasTemplates) return null;
+  if (!hasOtherDays && !hasTemplates) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {before.length > 0 && (
         <Button variant="outline" size="sm" onClick={() => onSame(before)}>
           <Repeat2 />
           {tt("same")}, {format.number(sumMacros(before).kcal, { maximumFractionDigits: 0 })} {t("kcal")}
+        </Button>
+      )}
+      {hasOtherDays && (
+        <Button variant="outline" size="sm" onClick={onFromDay}>
+          <CalendarPlus />
+          {tf("open")}
         </Button>
       )}
       {hasTemplates && (

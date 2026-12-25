@@ -8,9 +8,11 @@ import {
   ArrowDown,
   ArrowUp,
   BookmarkPlus,
+  CalendarPlus,
   Check,
   CookingPot,
   Copy,
+  CopyCheck,
   GripVertical,
   MoreVertical,
   Pencil,
@@ -51,6 +53,10 @@ type Props = {
   onAddEntry: () => void;
   onScan: () => void;
   onCopy: () => void;
+  /** Missing when today is the day shown. */
+  onCopyToToday?: (entries: DiaryEntry[]) => void;
+  /** Food of other days for this meal. */
+  onFromDay: () => void;
   onTemplates: () => void;
   /** null = there are no products to make a recipe of. */
   onSaveRecipe: (() => void) | null;
@@ -60,8 +66,8 @@ type Props = {
   planned?: React.ReactNode;
   onCopyEntry: (entry: DiaryEntry) => void;
   onDeleteEntry: (id: string) => void;
-  /** Shown after an entry of this meal was deleted: a way to bring it back. */
-  deleted?: React.ReactNode;
+  /** What has just been done with this meal, and a way to take it back. */
+  notice?: React.ReactNode;
 };
 
 export function MealCard(props: Props) {
@@ -70,8 +76,10 @@ export function MealCard(props: Props) {
   const tc = useTranslations("copy");
   const tt = useTranslations("templates");
   const tf = useTranslations("food");
+  const tfd = useTranslations("fromDay");
   const format = useFormatter();
   const line = useMacroLine();
+  const { onCopyToToday } = props;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
   });
@@ -174,6 +182,16 @@ export function MealCard(props: Props) {
                   <Pencil />
                   {t("rename")}
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={props.onFromDay}>
+                  <CalendarPlus />
+                  {tfd("open")}
+                </DropdownMenuItem>
+                {onCopyToToday && (
+                  <DropdownMenuItem disabled={entries.length === 0} onSelect={() => onCopyToToday(entries)}>
+                    <CopyCheck />
+                    {tc("toToday")}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem disabled={entries.length === 0} onSelect={props.onCopy}>
                   <Copy />
                   {tc("wholeMeal")}
@@ -206,7 +224,7 @@ export function MealCard(props: Props) {
       </CardHeader>
 
       <CardContent>
-        {props.deleted}
+        {props.notice}
         {entries.length === 0 ? (
           <div className="space-y-2">
             <p className="text-muted-foreground text-sm">{t("empty")}</p>
@@ -219,6 +237,12 @@ export function MealCard(props: Props) {
                 <RowMenu
                   items={
                     <>
+                      {onCopyToToday && (
+                        <DropdownMenuItem onSelect={() => onCopyToToday([e])}>
+                          <CopyCheck />
+                          {tc("toToday")}
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem onSelect={() => props.onCopyEntry(e)}>
                         <Copy />
                         {tc("entry")}

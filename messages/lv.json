@@ -66,7 +66,12 @@
     "kcalLeft": "kcal atlicis no {target}",
     "kcalOver": "kcal virs normas {target}",
     "eatenShare": "Apēsti {percent}% no kaloriju normas",
-    "saveRecipe": "Saglabāt kā recepti"
+    "saveRecipe": "Saglabāt kā recepti",
+    "pickDay": "Izvēlēties dienu",
+    "pickDayHint": "Ar punktu atzīmētas dienas, kurās ir ieraksti.",
+    "prevMonth": "Iepriekšējais mēnesis",
+    "nextMonth": "Nākamais mēnesis",
+    "hasEntries": "ir ieraksti"
   },
   "copy": {
     "title": "Kopēt uz citu dienu",
@@ -78,7 +83,20 @@
     "meal": "Ēdienreize",
     "submit": "Kopēt",
     "done": "Nokopēts: {day}, {meal}",
-    "open": "Atvērt"
+    "open": "Atvērt",
+    "toToday": "Kopēt uz šodienu",
+    "doneToday": "Nokopēts uz šodienu: {name}"
+  },
+  "fromDay": {
+    "open": "No citas dienas",
+    "title": "No citas dienas: {meal}",
+    "hint": "Pieskarieties ēdienam vai pievienojiet visu ēdienreizi. Produkti tiks norakstīti no krājumiem.",
+    "search": "Atrast ēdienu",
+    "addAll": "Pievienot visu",
+    "addAllOf": "Pievienot visu: {meal}, {day}",
+    "empty": "Citās dienās vēl nekas nav pierakstīts.",
+    "notFound": "Iepriekšējās dienās šāda ēdiena nav.",
+    "more": "Rādīt vairāk dienu"
   },
   "scanner": {
     "hint": "Pavērsiet kameru pret svītrkodu, tas tiks nolasīts automātiski.",
@@ -571,7 +589,7 @@
     "source": "PVO ieteikumi"
   },
   "sharing": {
-    "codeHint": "Kods derīgs 7 dienas un izmantojams vienu reizi. Iedodiet to cilvēkam, viņš ievadīs kodu savā profilā.",
+    "codeHint": "Kods derīgs 7 dienas un izmantojams vienu reizi. Iedodiet to cilvēkam, viņš ievadīs kodu savā sadaļā „Ģimene un treneris”.",
     "problem": {
       "no_code": "Šāda koda nav vai tas vairs nav derīgs.",
       "not_synced": "Vispirms izmaiņas jāsaglabā datubāzē. Pārbaudiet internetu un mēģiniet vēlreiz.",

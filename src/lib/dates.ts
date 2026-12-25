@@ -17,6 +17,12 @@ export function addDays(key: string, days: number): string {
   return toDateKey(d);
 }
 
+/** The first day of the month that is `months` away from the month of the day. */
+export function addMonths(key: string, months: number): string {
+  const d = fromDateKey(key);
+  return toDateKey(new Date(d.getFullYear(), d.getMonth() + months, 1));
+}
+
 export function daysBetween(from: string, to: string): number {
   return Math.round((fromDateKey(to).getTime() - fromDateKey(from).getTime()) / 86_400_000);
 }

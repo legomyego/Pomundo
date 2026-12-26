@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarDays, Plus, Search, Trash2 } from "lucide-react";
+import { CalendarDays, Image as ImageIcon, Plus, Search } from "lucide-react";
 import { DayList } from "@/components/diary/from-day-dialog";
 import { useMealName } from "@/components/diary/meal-name";
 import { AppDialog } from "@/components/layout/app-dialog";
@@ -15,9 +15,12 @@ import { SectionHeader } from "@/components/layout/section-header";
 import { RecipeAmountStep } from "@/components/recipes/recipe-amount-step";
 import { AmountStep } from "@/components/scanner/amount-step";
 import { FoodDialog } from "@/components/search/search-dialog";
+import { DeleteItem } from "@/components/talk/actions-menu";
 import { useConversationName } from "@/components/talk/conversation-name";
 import { OfferCard } from "@/components/talk/offer-card";
 import { OfferDialog } from "@/components/talk/offer-dialog";
+import { PhotoCard } from "@/components/talk/photo-card";
+import { PhotoDialog } from "@/components/talk/photo-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -215,7 +218,7 @@ function Talk({ id, data }: { id: string; data: AppData }) {
             busy={sending !== null}
             onChange={setDraft}
             onSend={() => void send()}
-            start={<AddOffer conversation={id} data={data} foods={foods} onSent={refresh} />}
+            start={<AddMenu conversation={id} data={data} foods={foods} onSent={refresh} />}
           />
         </form>
       )}
@@ -246,7 +249,6 @@ type MessagesProps = {
 };
 
 function Messages({ messages, withNames, authorOf, data, foods, onDelete }: MessagesProps) {
-  const t = useTranslations("talk");
   const td = useTranslations("diary");
   const format = useFormatter();
   const today = useToday();
@@ -267,7 +269,13 @@ function Messages({ messages, withNames, authorOf, data, foods, onDelete }: Mess
                   : format.dateTime(fromDateKey(day), { weekday: "short", day: "numeric", month: "long" })}
               </p>
             )}
-            <div className={cn("min-w-0", mine && "ml-auto", m.offer ? "w-[92%]" : "w-fit max-w-[85%]")}>
+            <div
+              className={cn(
+                "min-w-0",
+                mine && "ml-auto",
+                m.offer ? "w-[92%]" : m.photo ? "w-[75%]" : "w-fit max-w-[85%]",
+              )}
+            >
               {named && <p className="text-muted-foreground mb-0.5 px-1 text-xs break-words">{authorOf(m)}</p>}
               {m.offer ? (
                 <OfferCard
@@ -276,6 +284,14 @@ function Messages({ messages, withNames, authorOf, data, foods, onDelete }: Mess
                   mine={mine}
                   data={data}
                   foods={foods}
+                  onDelete={() => onDelete(m.id)}
+                />
+              ) : m.photo ? (
+                <PhotoCard
+                  message={m}
+                  photo={m.photo}
+                  author={authorOf(m)}
+                  mine={mine}
                   onDelete={() => onDelete(m.id)}
                 />
               ) : mine ? (
@@ -289,10 +305,7 @@ function Messages({ messages, withNames, authorOf, data, foods, onDelete }: Mess
                     {m.text}
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem variant="destructive" onSelect={() => onDelete(m.id)}>
-                      <Trash2 />
-                      {t("delete")}
-                    </DropdownMenuItem>
+                    <DeleteItem onDelete={() => onDelete(m.id)} />
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : (
@@ -309,16 +322,18 @@ function Messages({ messages, withNames, authorOf, data, foods, onDelete }: Mess
   );
 }
 
-type AddOfferProps = { conversation: string; data: AppData; foods: FoodIndex; onSent: () => Promise<void> };
+type AddMenuProps = { conversation: string; data: AppData; foods: FoodIndex; onSent: () => Promise<void> };
 
-/** "+" before the field: picks a food, a dish or a meal of the diary and offers it here. */
-function AddOffer({ conversation, data, foods, onSent }: AddOfferProps) {
+/** "+" before the field: sends a photo, or picks a food, a dish or a meal of the diary and offers it here. */
+function AddMenu({ conversation, data, foods, onSent }: AddMenuProps) {
   const t = useTranslations("talk");
   const tr = useTranslations("trainer");
   const mealName = useMealName();
   const today = useToday();
   const [picking, setPicking] = useState<"food" | "diary" | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   function pick(picked: Offer) {
     setPicking(null);
@@ -329,11 +344,15 @@ function AddOffer({ conversation, data, foods, onSent }: AddOfferProps) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label={t("offerFood")}>
+          <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label={t("add")}>
             <Plus />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top">
+          <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+            <ImageIcon />
+            {t("photo")}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setPicking("food")}>
             <Search />
             {t("pickFood")}
@@ -344,6 +363,17 @@ function AddOffer({ conversation, data, foods, onSent }: AddOfferProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {/* On a phone it asks: the camera or the gallery. */}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          setPhoto(e.target.files?.[0] ?? null);
+          e.target.value = ""; // the same photo can be chosen again
+        }}
+      />
 
       <FoodDialog
         start={picking === "food" ? "search" : null}
@@ -403,6 +433,17 @@ function AddOffer({ conversation, data, foods, onSent }: AddOfferProps) {
             void onSent();
           }}
           onClose={() => setOffer(null)}
+        />
+      )}
+      {photo && (
+        <PhotoDialog
+          file={photo}
+          conversation={conversation}
+          onSent={() => {
+            setPhoto(null);
+            void onSent();
+          }}
+          onClose={() => setPhoto(null)}
         />
       )}
     </>

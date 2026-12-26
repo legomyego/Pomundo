@@ -5,6 +5,7 @@ import { unsubscribe } from "@/lib/reminders/push";
 import { STORAGE_KEY as DATA_KEY, putAside } from "@/lib/store/store";
 import { syncNow } from "@/lib/store/sync";
 import { createClient } from "@/lib/supabase/client";
+import { loadPhoto } from "@/lib/talk/photo";
 import { THEME_KEY } from "@/lib/theme-script";
 
 // Signing out and deleting the account. Both end with a full load of the page: everything kept in memory goes too.
@@ -29,11 +30,29 @@ export async function leaveDevice(): Promise<void> {
   window.location.replace("/welcome");
 }
 
+type ExportedMessage = { id: string; you: boolean; photo: { file?: string } | null };
+
+const asDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+/** Puts in the photos the user has sent. Those older than a week are deleted already and stay without a file. */
+async function addPhotos(messages: ExportedMessage[]) {
+  for (const { id, you, photo } of messages) {
+    if (you && photo) photo.file = await loadPhoto(id).then(asDataUrl, () => undefined);
+  }
+}
+
 /** Everything the database has about the user, as a file. */
 export async function exportData(): Promise<void> {
   await syncNow();
   const { data, error } = await createClient().rpc("export_my_data");
   if (error) throw error;
+  await addPhotos(data.messages ?? []);
   const name = `pomona-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([JSON.stringify(data, null, 2)], name, { type: "application/json" });
   // An app on the Home Screen of an iPhone cannot download, but it can share.

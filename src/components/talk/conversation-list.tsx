@@ -28,7 +28,9 @@ export function ConversationList() {
     if (!last) return t("nothingYet");
     const author = [person, ...people].find((p) => p?.id === last.authorId);
     const name = last.authorId === ownerId ? t("me") : shortName(author?.name ?? null);
-    const text = last.offer ? t("previewOffer", { name: last.offer }) : (last.text ?? "");
+    const text = last.offer
+      ? t("previewOffer", { name: last.offer })
+      : [last.photo && t("previewPhoto"), last.text].filter(Boolean).join(", ");
     return name ? `${name}: ${text}` : text;
   }
   const time = (at: string) => {

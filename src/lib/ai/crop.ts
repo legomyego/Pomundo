@@ -1,3 +1,5 @@
+import { makeJpeg } from "@/lib/jpeg";
+
 /** Part of an element, in shares of its size. */
 export type Frame = { left: number; top: number; width: number; height: number };
 
@@ -56,16 +58,6 @@ export async function cropToFrame(source: Source, place: Placement, frame: Frame
   const height = bottom - top;
   if (!(width > 0) || !(height > 0)) throw new Error("Nothing in the frame");
 
-  const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("No 2d context");
-  ctx.fillStyle = "white"; // JPEG has no transparency
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(source.image, left, top, width, height, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No JPEG"))), "image/jpeg", QUALITY),
-  );
+  const { blob } = await makeJpeg(source.image, { left, top, width, height }, MAX_SIDE, QUALITY);
+  return blob;
 }

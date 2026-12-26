@@ -18,8 +18,9 @@ const serwist = new Serwist({
   navigationPreload: true,
   runtimeCaching: [
     {
-      // Supabase answers must never come from the cache: sync would take old data for new.
-      matcher: ({ url, sameOrigin }) => !sameOrigin && /^\/(rest|auth)\/v1\//.test(url.pathname),
+      // Supabase answers must never come from the cache: sync would take old data for new,
+      // and a photo of a conversation must not stay on the device.
+      matcher: ({ url, sameOrigin }) => !sameOrigin && /^\/(rest|auth|storage)\/v1\//.test(url.pathname),
       handler: new NetworkOnly(),
     },
     {

@@ -1257,7 +1257,7 @@
     "unreadLabel": "jaunas",
     "notifications": "Paziņojumus par ziņām var ieslēgt sadaļā <link>“Atgādinājumi”</link>.",
     "clientPlan": "Ēdienplāns",
-    "empty": "Pagaidām tukšs. Uzrakstiet ziņu vai piedāvājiet ēdienu ar pogu “+”.",
+    "empty": "Pagaidām tukšs. Uzrakstiet ziņu, atsūtiet foto vai piedāvājiet ēdienu ar pogu “+”.",
     "older": "Rādīt agrākas",
     "message": "Ziņa",
     "send": "Sūtīt",
@@ -1317,9 +1317,23 @@
     "plan": "Plānā",
     "problem": {
       "gone": "Šīs sarunas vairs nav: kopīgā ģimene vai darbs ar treneri ir beidzies.",
-      "limit": "Šodien ziņu ir par daudz. Mēģiniet rīt.",
+      "limit": "Šodienas limits ir izsmelts. Pamēģiniet rīt.",
       "not_ready": "Sarakste datubāzē vēl nav iestatīta.",
-      "failed": "Neizdevās. Pārbaudiet internetu un mēģiniet vēlreiz."
-    }
+      "failed": "Neizdevās. Pārbaudiet internetu un mēģiniet vēlreiz.",
+      "no_photos": "Foto sūtīšana vēl nav iestatīta. Ziņas darbojas kā iepriekš."
+    },
+    "previewPhoto": "foto",
+    "add": "Pievienot foto vai ēdienu",
+    "photo": "Foto",
+    "photoTitle": "Nosūtīt foto",
+    "photoHint": "Pēc 7 dienām foto izdzēsīsies visiem. Uzņemšanas vieta netiek sūtīta.",
+    "photoBad": "Šo foto neizdevās atvērt. Pamēģiniet citu.",
+    "photoFrom": "Foto no: {name}",
+    "photoOpen": "Atvērt foto",
+    "photoLoading": "Ielādē foto…",
+    "photoFailed": "Foto neielādējās.",
+    "photoAgain": "Vēlreiz",
+    "photoUntil": "Glabājas līdz {date}",
+    "photoExpired": "Foto izdzēsts: pagājušas 7 dienas."
   }
 }

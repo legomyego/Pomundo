@@ -3,6 +3,7 @@
 //   setup – makes the keys on the first call and returns the public one
 //   test  – sends a notification to the devices of the signed-in caller
 //   send  – called every hour by the database, with a secret only the database knows
+//   photos – called every hour by the database: deletes the photos that are too old or whose message is gone
 //   message – called by the database for each new message, with the same secret
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -20,7 +21,14 @@ const CONTACT = "https://github.com"; // The push services want an address of th
 type Reminder = { user_id: string; locale: string; low_foods: string[]; other_count: number };
 type Expiry = { user_id: string; locale: string; foods: string[] };
 type EmptyDiary = { user_id: string; locale: string };
-type NewMessage = { user_id: string; locale: string; author: string | null; is_offer: boolean; conversation: string };
+type NewMessage = {
+  user_id: string;
+  locale: string;
+  author: string | null;
+  is_offer: boolean;
+  is_photo?: boolean;
+  conversation: string;
+};
 type Subscription = { endpoint: string; p256dh: string; auth: string };
 
 type Texts = {
@@ -33,6 +41,7 @@ type Texts = {
   /** Only who it is from: the screen of a locked phone is seen by everybody. */
   message: string;
   offer: string;
+  photo: string;
 };
 const TEXTS: Record<string, Texts> = {
   ru: {
@@ -44,6 +53,7 @@ const TEXTS: Record<string, Texts> = {
     test: "Напоминания работают. Так они и будут выглядеть.",
     message: "Новое сообщение",
     offer: "Новое предложение",
+    photo: "Новое фото",
   },
   lv: {
     low: "Drīz beigsies",
@@ -54,6 +64,7 @@ const TEXTS: Record<string, Texts> = {
     test: "Atgādinājumi darbojas. Tā tie izskatīsies.",
     message: "Jauna ziņa",
     offer: "Jauns piedāvājums",
+    photo: "Jauna fotogrāfija",
   },
   en: {
     low: "Running low",
@@ -64,6 +75,7 @@ const TEXTS: Record<string, Texts> = {
     test: "Reminders work. This is what they look like.",
     message: "New message",
     offer: "New offer",
+    photo: "New photo",
   },
 };
 
@@ -160,6 +172,26 @@ function reminderText({ locale, low_foods, other_count }: Reminder): string {
     .join(" ");
 }
 
+/** Files can be deleted only through the Storage API. Returns how many there were. */
+async function deletePhotos(): Promise<number> {
+  let deleted = 0;
+  for (let round = 0; round < 20; round++) {
+    const { data, error } = await db.rpc("photos_to_delete");
+    if (error) throw error;
+    const names = (data as { name: string }[]).map((p) => p.name);
+    if (names.length === 0) {
+      // Without this mark the database stops taking new photos after a day.
+      const { error } = await db.rpc("photos_deleted");
+      if (error) throw error;
+      return deleted;
+    }
+    const { error: failed } = await db.storage.from("message-photos").remove(names);
+    if (failed) throw failed;
+    deleted += names.length;
+  }
+  throw new Error("The photos are still there");
+}
+
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
 
 Deno.serve(async (request) => {
@@ -203,16 +235,21 @@ Deno.serve(async (request) => {
       return reply({ users: messages.size + empty.length, sent });
     }
 
+    if (action === "photos") {
+      if (request.headers.get("x-cron-secret") !== config.cronSecret) return reply({ error: "unauthorized" }, 401);
+      return reply({ deleted: await deletePhotos() });
+    }
+
     if (action === "message") {
       if (request.headers.get("x-cron-secret") !== config.cronSecret) return reply({ error: "unauthorized" }, 401);
       const { data, error } = await db.rpc("message_push", { p_id: id });
       if (error) throw error;
       let sent = 0;
-      for (const { user_id, locale, author, is_offer, conversation } of data as NewMessage[]) {
+      for (const { user_id, locale, author, is_offer, is_photo, conversation } of data as NewMessage[]) {
         const t = TEXTS[locale] ?? TEXTS.ru;
         // A new account has the e-mail address for its name, and the whole of it is not needed here.
         const name = author?.replace(/@.*$/, "");
-        const body = [is_offer ? t.offer : t.message, name].filter(Boolean).join(": ");
+        const body = [is_photo ? t.photo : is_offer ? t.offer : t.message, name].filter(Boolean).join(": ");
         const url = `/family/chat?c=${encodeURIComponent(conversation)}`;
         sent += await pushSafely(config, user_id, { body, url, tag: conversation, hours: 24 });
       }

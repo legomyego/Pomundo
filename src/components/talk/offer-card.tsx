@@ -2,21 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarPlus, Check, MoreVertical, ShoppingCart, Trash2 } from "lucide-react";
+import { CalendarPlus, Check, ShoppingCart } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
 import { useMealName } from "@/components/diary/meal-name";
 import { UndoNotice } from "@/components/diary/quick-add";
 import { Notice } from "@/components/layout/notice";
 import { useDayContext } from "@/components/suggest/use-day-context";
 import { AcceptDialog } from "@/components/talk/accept-dialog";
+import { ActionsMenu, DeleteItem } from "@/components/talk/actions-menu";
 import { useOfferLines } from "@/components/talk/offer-lines";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { fromDateKey } from "@/lib/dates";
 import type { FoodIndex } from "@/lib/foods/all-foods";
 import { shortName } from "@/lib/household/types";
@@ -80,12 +76,9 @@ export function OfferCard({ message, author, mine, data, foods, onDelete }: Prop
           <p className="tabular-nums">{line(sumMacros(offer.items))}</p>
         </div>
         {mine && (
-          <OfferMenu>
-            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-              <Trash2 />
-              {t("delete")}
-            </DropdownMenuItem>
-          </OfferMenu>
+          <ActionsMenu>
+            <DeleteItem onDelete={onDelete} />
+          </ActionsMenu>
         )}
       </div>
       {offer.kind !== "food" && <p className="text-muted-foreground break-words">{linesOf(offer).join(", ")}</p>}
@@ -113,20 +106,6 @@ export function OfferCard({ message, author, mine, data, foods, onDelete }: Prop
       )}
       {!mine && <Use message={message} offer={offer} author={author} data={data} foods={foods} />}
     </article>
-  );
-}
-
-function OfferMenu({ children }: { children: React.ReactNode }) {
-  const t = useTranslations("talk");
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="-mr-1 size-8" aria-label={t("actions")}>
-          <MoreVertical />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -203,7 +182,7 @@ function Use({ message, offer, author, data, foods }: UseProps) {
           </Button>
         )}
         {takers.length > 0 && (
-          <OfferMenu>
+          <ActionsMenu>
             {canExtend(data) && canPlanOffer(offer) && (
               <DropdownMenuItem onSelect={() => setAccepting("plan")}>
                 <CalendarPlus />
@@ -214,7 +193,7 @@ function Use({ message, offer, author, data, foods }: UseProps) {
               <ShoppingCart />
               {t("buyMissing")}
             </DropdownMenuItem>
-          </OfferMenu>
+          </ActionsMenu>
         )}
       </div>
       {accepting && (

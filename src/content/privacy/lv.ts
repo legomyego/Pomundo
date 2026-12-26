@@ -13,7 +13,7 @@ export const lv: PrivacyText = {
         "Konts: e-pasts un vārds no Google. Google paroli lietotne neredz. Google nodod arī saiti uz profila attēlu, lietotne to neizmanto.",
         "Dienasgrāmata un ķermenis: ēdiens un ūdens pa dienām, svars, mērījumi, dzimums, dzimšanas datums, augums, aktivitāte, mērķis un dienas norma.",
         "Mājas: receptes, krājumi, pirkumu saraksts, pirkumu cenas, plāni.",
-        "Sarakste: ziņas ģimenei, trenerim un klientiem, ēdiena piedāvājumi tajās un atzīme, ka piedāvājums noderēja.",
+        "Sarakste: ziņas ģimenei, trenerim un klientiem, foto un ēdiena piedāvājumi tajās un atzīme, ka piedāvājums noderēja.",
         "Tehniskie dati: ielūgums, ar kuru reģistrējāties, jūsu piekrišanas laiks, atgādinājumu iestatījumi, mākslīgā intelekta un meklēšanas pieprasījumu skaits dienā, lietotnes kļūdas bez ēdiena un svara.",
       ],
     },
@@ -30,14 +30,14 @@ export const lv: PrivacyText = {
       lines: [
         "Jūsu ģimenes locekļi lietotnē redz kopīgos krājumus, pirkumu sarakstu, krājumu vēsturi, jūsu vārdu un to, ko atlikāt ēdienam: ēdiena nosaukumu un dienu. Dienasgrāmatu, svaru un normas viņi neredz.",
         "Treneris, ja esat ievadījuši viņa kodu, redz vārdu, normas, ēdienreižu nosaukumus un dienu kopsummas. Atsevišķus ierakstus, svaru un krājumus viņš neredz.",
-        "Ziņas un piedāvājumus redz tikai sarunas dalībnieki: ģimenei ir kopīga saruna, trenerim un klientam sava. Jauns cilvēks ģimenē neredz to, kas rakstīts pirms viņa. Mākslīgais intelekts saraksti nesaņem.",
+        "Ziņas, foto un piedāvājumus redz tikai sarunas dalībnieki: ģimenei ir kopīga saruna, trenerim un klientam sava. Jauns cilvēks ģimenē neredz to, kas rakstīts pirms viņa. Mākslīgais intelekts saraksti nesaņem.",
         "Lietotnes administrators pārvalda datubāzi un tehniski var atvērt tajā esošos datus. Viņš to dara tikai, lai novērstu kļūmi vai izpildītu jūsu lūgumu.",
       ],
     },
     {
       title: "Kādi pakalpojumi ir iesaistīti",
       lines: [
-        "Supabase glabā datubāzi un kontus. Vercel nodrošina lietotnes darbību tīmeklī. Google apstiprina ieeju.",
+        "Supabase glabā datubāzi, sarakstes foto un kontus. Vercel nodrošina lietotnes darbību tīmeklī. Google apstiprina ieeju.",
         "Cloudflare Workers AI atbild, kad izmantojat mākslīgo intelektu: tam tiek nosūtīts jūsu jautājums, etiķetes foto, atbildei vajadzīgie dienasgrāmatas ieraksti, normas, receptes un krājumi. Vārds, e-pasts un svars netiek sūtīti, ja vien neierakstāt tos jautājumā. Ja esat pieslēguši savu mākslīgo intelektu (OpenRouter, OpenAI vai Claude), jautājumi tiek sūtīti tam.",
         "Open Food Facts un USDA saņem svītrkodu vai produkta nosaukumu, bet neuzzina, kas jautāja. Receptes vietne redz mūsu servera, nevis jūsu pieprasījumu.",
         "Paziņojumus piegādā jūsu pārlūka vai tālruņa pakalpojums (Apple, Google vai Mozilla). Paziņojumā par ziņu ir tikai sūtītāja vārds, bez teksta un ēdieniem.",
@@ -49,6 +49,7 @@ export const lv: PrivacyText = {
       lines: [
         "Kamēr jums ir konts. Kad to izdzēšat, dati uzreiz tiek dzēsti no datubāzes un tos nevar atgūt. Pakalpojumu tehniskajās kopijās tie var palikt vēl īsu laiku.",
         "Ziņu var izdzēst visiem sarunas dalībniekiem. Sarakste ar treneri tiek dzēsta, kad pārtraucat darbu, bet ģimenes sarunu jūs vairs neredzat pēc iziešanas no tās. Jūsu ziņas ģimenei glabājas, kamēr pastāv ģimene un jūsu konts.",
+        "Foto sarakstē glabājas 7 dienas, pēc tam fails tiek dzēsts. Ja ziņu, sarunu vai kontu izdzēš agrāk, foto uzreiz vairs nevar atvērt, bet fails tiek dzēsts divu stundu laikā. Uzņemšanas vietu un laiku lietotne izņem no foto pirms sūtīšanas.",
         "Kopīgie krājumi un pirkumu saraksts paliek jūsu ģimenei. Jūsu pievienots produkts, ko ģimene izmanto, paliek tai bez saiknes ar jums.",
         "Kļūdu žurnāls tiek dzēsts pēc 30 dienām, neizmantoti ielūgumi zaudē spēku pēc 14 dienām.",
       ],

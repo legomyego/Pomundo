@@ -1257,7 +1257,7 @@
     "unreadLabel": "new",
     "notifications": "Notifications about messages are turned on in <link>Reminders</link>.",
     "clientPlan": "Plan",
-    "empty": "Nothing here yet. Write a message or offer food with the “+” button.",
+    "empty": "Nothing here yet. Write a message, send a photo or offer food with the “+” button.",
     "older": "Show earlier",
     "message": "Message",
     "send": "Send",
@@ -1317,9 +1317,23 @@
     "plan": "To plan",
     "problem": {
       "gone": "This conversation is over: the shared family or the work with the trainer has ended.",
-      "limit": "Too many messages today. Try again tomorrow.",
+      "limit": "That is all for today. Try again tomorrow.",
       "not_ready": "Messages are not set up in the database yet.",
-      "failed": "It did not work. Check the connection and try again."
-    }
+      "failed": "It did not work. Check the connection and try again.",
+      "no_photos": "Sending photos is not set up yet. Messages work as before."
+    },
+    "previewPhoto": "photo",
+    "add": "Add a photo or food",
+    "photo": "Photo",
+    "photoTitle": "Send a photo",
+    "photoHint": "The photo is deleted for everyone after 7 days. The place where it was taken is not sent.",
+    "photoBad": "This photo could not be opened. Try another one.",
+    "photoFrom": "Photo from: {name}",
+    "photoOpen": "Open the photo",
+    "photoLoading": "Loading the photo…",
+    "photoFailed": "The photo did not load.",
+    "photoAgain": "Try again",
+    "photoUntil": "Kept until {date}",
+    "photoExpired": "The photo was deleted: 7 days have passed."
   }
 }

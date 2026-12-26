@@ -15,7 +15,7 @@ export type Conversation = {
   person: Person | null;
   /** Everybody in the family, the user included. */
   people: Person[];
-  last: { text: string | null; offer: string | null; authorId: string; at: string } | null;
+  last: { text: string | null; offer: string | null; photo: boolean; authorId: string; at: string } | null;
   /** At most 100. */
   unread: number;
 };
@@ -29,17 +29,24 @@ export type Message = {
   text: string | null;
   /** Not checked yet, see parseOffer(). */
   offer: unknown;
+  photo: MessagePhoto | null;
   /** As the database wrote it: a Date would lose the microseconds. */
   at: string;
   /** Who has used the offer. */
   accepted: Person[];
 };
 
+/** Its size in pixels, and the time when the file is deleted. */
+export type MessagePhoto = { width: number; height: number; until: string };
+
 export const PAGE = 50; // as in read_messages()
 export const MAX_MESSAGE_CHARS = 4000;
 
-/** gone = the family or the agreement with the trainer has ended, not_ready = the migration is not run yet. */
-export type TalkProblem = "gone" | "limit" | "not_ready" | "failed";
+/**
+ * gone = the family or the agreement with the trainer has ended, not_ready = the migration is not run yet,
+ * no_photos = nothing deletes the old photos, so new ones are not taken.
+ */
+export type TalkProblem = "gone" | "limit" | "not_ready" | "no_photos" | "failed";
 
 export class TalkError extends Error {
   constructor(readonly reason: TalkProblem) {
@@ -48,9 +55,14 @@ export class TalkError extends Error {
 }
 export const problemOf = (e: unknown): TalkProblem => (e instanceof TalkError ? e.reason : "failed");
 
-const REASONS: Record<string, TalkProblem> = { PT404: "gone", PT429: "limit", PGRST202: "not_ready" };
+const REASONS: Record<string, TalkProblem> = {
+  PT404: "gone",
+  PT429: "limit",
+  PGRST202: "not_ready",
+  PT503: "no_photos",
+};
 
-async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await createClient().rpc(name, args);
   if (error) throw new TalkError(REASONS[error.code] ?? "failed");
   return data as T;
@@ -64,6 +76,8 @@ type ConversationRow = {
   people: Person[] | null;
   last_text: string | null;
   last_offer: string | null;
+  /** Missing until the migration with photos is run, like `photo` of a message. */
+  last_photo?: boolean;
   last_author: string | null;
   last_at: string | null;
   unread: number;
@@ -78,7 +92,13 @@ export async function loadConversations(): Promise<Conversation[]> {
     people: r.people ?? [],
     last:
       r.last_author && r.last_at
-        ? { text: r.last_text, offer: r.last_offer, authorId: r.last_author, at: r.last_at }
+        ? {
+            text: r.last_text,
+            offer: r.last_offer,
+            photo: r.last_photo ?? false,
+            authorId: r.last_author,
+            at: r.last_at,
+          }
         : null,
     unread: r.unread,
   }));
@@ -90,6 +110,7 @@ type MessageRow = {
   author_name: string | null;
   text: string | null;
   offer: unknown;
+  photo?: MessagePhoto | null;
   created_at: string;
   accepted: Person[];
 };
@@ -108,6 +129,7 @@ export async function loadMessages(conversation: string, before: string | null =
       authorName: r.author_name,
       text: r.text,
       offer: r.offer,
+      photo: r.photo ?? null,
       at: r.created_at,
       accepted: r.accepted,
     }))

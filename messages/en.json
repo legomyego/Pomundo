@@ -76,10 +76,7 @@
   "editEntry": {
     "amount": "Change the amount",
     "totals": "Edit the entry",
-    "title": "Change the amount",
-    "hint": "Enter how much you actually ate.",
-    "half": "Half of {grams} g",
-    "quarter": "Quarter of {grams} g",
+    "of": "of {grams, number} g",
     "part": "How much of it you ate",
     "wholePart": "All",
     "halfPart": "Half",
@@ -722,13 +719,10 @@
   "sections": {
     "back": "Back",
     "weight": "Weight and measurements",
-    "week": "Weekly results",
+    "week": "Results",
     "plan": "Weekly plan",
     "checking": "Checking the database. If this does not go away, check the connection.",
     "needsDatabase": "This section starts working once the file {file} has been run in the Supabase SQL Editor.",
-    "prevWeek": "Previous week",
-    "nextWeek": "Next week",
-    "thisWeek": "This week",
     "spending": "Food spending",
     "chat": "Ask the AI",
     "profile": "Profile and targets",
@@ -742,7 +736,10 @@
     "planned": "{count, plural, one {# dish} other {# dishes}}",
     "needsAccount": "This section starts working once you sign in under <link>“Profile and targets”</link>.",
     "invites": "Invitations",
-    "unread": "{count} new"
+    "unread": "{count} new",
+    "prevPeriod": "Previous {unit}",
+    "nextPeriod": "Next {unit}",
+    "thisPeriod": "This {unit}"
   },
   "weight": {
     "title": "Weight and measurements",
@@ -785,8 +782,8 @@
     "caveat": "Days with less than half of the target are left out. In the first weeks of a diet water goes too, so the number may look higher than it is. This is a guide, not medical advice."
   },
   "week": {
-    "title": "Weekly results",
-    "empty": "There are no diary entries for this week.",
+    "title": "Results",
+    "empty": "There are no diary entries for this {unit}.",
     "byDay": "Calories by day",
     "legend": "Dashed line: the target, {kcal} kcal. Red is more than 5% over, pale is today or a day that is not fully recorded.",
     "tap": "Tap a day to see its macros.",
@@ -795,14 +792,36 @@
     "noCompleteDays": "There are no fully recorded days yet.",
     "counted": "{count, plural, =0 {The averages appear after the first complete day.} one {Based on # day, without today.} other {Based on # days, without today.}}",
     "partial": "Less than half of the target and left out: {days}.",
-    "conclusions": "What the week shows",
+    "conclusions": "What the {unit} shows",
     "over": "Over the calories: {days}.",
     "overDay": "{day} (+{kcal} kcal)",
     "noOver": "No day was over the calories.",
     "short": "{name}: below the target on {short} of {days} days, {missing} short on average.",
     "noShort": "Nothing is regularly short.",
     "tooEarly": "What is regularly short will show after three complete days.",
-    "weight": "Weight over the week, by the trend: {change} kg."
+    "weight": "Weight over the {unit}, by the trend: {change} kg.",
+    "period": "Period",
+    "units": {
+      "week": "Week",
+      "month": "Month",
+      "year": "Year"
+    },
+    "byMonth": "Average calories per day",
+    "legendYear": "Dashed line: the target, {kcal} kcal. Red is more than 5% over, pale is a month with fewer than {min} complete days.",
+    "tapMonth": "Tap a month to see its macros.",
+    "noFullDays": "no complete days",
+    "monthDays": "{count, plural, one {Based on # complete day.} other {Based on # complete days.}}",
+    "openMonth": "Open the month",
+    "partialCount": "Less than half of the target and left out: {count, plural, one {# day} other {# days}}.",
+    "overCount": "Over the calories: {count, plural, one {# day} other {# days}}.",
+    "compare": "Compared with the previous {unit}",
+    "change": "Change",
+    "of": "{n} of {all}",
+    "overDays": "Days over",
+    "fullDays": "Complete days",
+    "weightRow": "Weight change, kg",
+    "notEnough": "A comparison needs at least {min, plural, one {# complete day} other {# complete days}} in each of the two periods. Now there are {now} in this one and {before} in the previous one.",
+    "cut": "The {unit} is not over yet, so equal stretches are compared: {now} and {before}."
   },
   "templates": {
     "open": "Templates",

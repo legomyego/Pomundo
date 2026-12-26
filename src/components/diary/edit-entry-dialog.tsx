@@ -1,12 +1,21 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { AddEntryDialog } from "@/components/diary/add-entry-dialog";
+import { useMacroLine } from "@/components/diary/macro-line";
 import { AppDialog } from "@/components/layout/app-dialog";
-import { AmountStep, type QuickAmount } from "@/components/scanner/amount-step";
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { changeAmount, changeTotals, entryPer100, stockDifference } from "@/lib/diary/edit";
 import type { DiaryEntry } from "@/lib/diary/types";
 import type { FoodIndex } from "@/lib/foods/all-foods";
+import { MAX_PORTION_GRAMS } from "@/lib/max-amounts";
+import { formatInput, parseNumber } from "@/lib/numbers";
+import { macrosForGrams } from "@/lib/nutrition";
 import { recipeFacts } from "@/lib/recipes/calc";
 import { findRecipe } from "@/lib/recipes/find";
 import type { AppData } from "@/lib/store/data";
@@ -33,48 +42,69 @@ type AmountProps = Omit<Props, "entry" | "mealName"> & { entry: DiaryEntry & { g
 function AmountDialog({ entry, data, foods, onClose }: AmountProps) {
   const t = useTranslations("diary");
   const te = useTranslations("editEntry");
-  const tr = useTranslations("recipes");
-  const format = useFormatter();
+  const ts = useTranslations("scanner");
+  const tf = useTranslations("food");
+  const total = useMacroLine();
+  const [value, setValue] = useState(formatInput(entry.grams));
+  const [invalid, setInvalid] = useState(false);
+
   const recipe = findRecipe(data, entry.recipeId);
   const facts = recipe && recipeFacts(recipe, foods);
   const food = entry.foodId ? foods.get(entry.foodId) : undefined;
   const per100 = entryPer100(entry, facts?.per100 ?? food ?? null);
+  // The whole dish or package. If that is not known, or more was eaten, what is written down.
+  const whole = Math.max(facts?.grams ?? food?.packageGrams ?? 0, entry.grams);
 
-  const n = (grams: number) => format.number(grams, { maximumFractionDigits: 0 });
-  const parts: QuickAmount[] = [
-    { label: te("half", { grams: n(entry.grams) }), grams: entry.grams / 2 },
-    { label: te("quarter", { grams: n(entry.grams) }), grams: entry.grams / 4 },
-  ];
-  const servings: QuickAmount[] =
-    facts && facts.servingGrams > 0
-      ? [1, 2].map((count) => ({
-          label: tr("servingsQuick", { n: count, grams: Math.round(facts.servingGrams * count) }),
-          grams: facts.servingGrams * count,
-        }))
-      : [];
+  const grams = parseNumber(value);
+  const valid = grams !== null && grams > 0 && grams <= MAX_PORTION_GRAMS;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valid) return setInvalid(true);
+    if (grams !== entry.grams) changeAmount(entry.id, grams, per100, foods);
+    onClose();
+  }
 
   return (
-    <AppDialog open onClose={onClose} title={te("title")} hint={te("hint")} hintHidden>
-      <AmountStep
-        food={{
-          ...food,
-          name: entry.note ?? t("quickEntry"),
-          ...per100,
-          state: entry.state ?? null,
-          // A whole package was written down: its half is among the parts already.
-          packageGrams: food?.packageGrams === entry.grams ? null : food?.packageGrams,
-        }}
-        initialGrams={entry.grams}
-        quick={[...parts, ...servings]}
-        submitLabel={t("save")}
-        backLabel={t("cancel")}
-        onBack={onClose}
-        extra={(grams) => <StockNote entry={entry} grams={grams} foods={foods} data={data} />}
-        onSave={(grams) => {
-          if (grams !== entry.grams) changeAmount(entry.id, grams, per100, foods);
-          onClose();
-        }}
-      />
+    <AppDialog open onClose={onClose} title={entry.note ?? t("quickEntry")} hint={te("amount")} hintHidden>
+      <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+        <div className="grid gap-2">
+          <Label htmlFor="entry-amount">{entry.state ? tf(`amount.${entry.state}`) : ts("amount")}</Label>
+          <div className="flex items-center gap-3">
+            <Input
+              id="entry-amount"
+              autoFocus
+              inputMode="decimal"
+              autoComplete="off"
+              className="w-28"
+              value={value}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setInvalid(false);
+              }}
+              aria-invalid={invalid || undefined}
+              aria-describedby="entry-whole"
+            />
+            <span id="entry-whole" className="text-muted-foreground tabular-nums">
+              {te("of", { grams: Math.round(whole) })}
+            </span>
+          </div>
+          <p className="min-h-5 text-sm font-medium tabular-nums" aria-live="polite">
+            {valid && total(macrosForGrams(per100, grams), 0)}
+          </p>
+          {invalid && <FormError>{ts("amountRequired")}</FormError>}
+        </div>
+
+        <StockNote entry={entry} grams={valid ? grams : null} foods={foods} data={data} />
+
+        <DialogFooter pinned>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button type="submit">{t("save")}</Button>
+        </DialogFooter>
+      </form>
     </AppDialog>
   );
 }

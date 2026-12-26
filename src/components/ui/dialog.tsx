@@ -73,11 +73,22 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="dialog-header" className={cn("flex flex-col gap-2 text-left", className)} {...props} />;
 }
 
-function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
+function DialogFooter({
+  className,
+  pinned = false,
+  ...props
+}: React.ComponentProps<"div"> & {
+  /** One row that stays in sight when the window is too long for the area above the phone keyboard. */
+  pinned?: boolean;
+}) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+      className={cn(
+        "flex gap-2 sm:justify-end",
+        pinned ? "bg-background sticky -bottom-6 -mb-6 pt-1 pb-6 *:flex-1 sm:*:flex-none" : "flex-col-reverse sm:flex-row",
+        className,
+      )}
       {...props}
     />
   );

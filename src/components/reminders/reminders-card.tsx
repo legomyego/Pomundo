@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
+import { useAccountStatus } from "@/lib/account/status";
 import {
   loadReminders,
   RemindersError,
@@ -18,6 +19,7 @@ import {
   type ReminderSettings,
   type ReminderState,
 } from "@/lib/reminders/push";
+import { useAppData } from "@/lib/store/store";
 
 type Notice = "saved" | "test_sent" | "test_nobody" | RemindersError["reason"];
 
@@ -58,6 +60,8 @@ function Controls({ initial }: { initial: Extract<ReminderState, { kind: "ready"
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const on = subscribed && settings.enabled;
+  // Only for checking that the sender works.
+  const admin = useAccountStatus(useAppData()?.ownerId ?? null)?.admin === true;
 
   async function run(action: () => Promise<Notice | null>) {
     setBusy(true);
@@ -172,14 +176,16 @@ function Controls({ initial }: { initial: Extract<ReminderState, { kind: "ready"
             <p className="text-muted-foreground text-xs break-words">{t("messagesNotReady")}</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => run(async () => ((await sendTest()) > 0 ? "test_sent" : "test_nobody"))}
-            >
-              {t("test")}
-            </Button>
+            {admin && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => run(async () => ((await sendTest()) > 0 ? "test_sent" : "test_nobody"))}
+              >
+                {t("test")}
+              </Button>
+            )}
             <Button variant="ghost" size="sm" disabled={busy} onClick={turnOff}>
               {t("turnOff")}
             </Button>

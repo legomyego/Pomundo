@@ -131,7 +131,7 @@ export function AddEntryDialog({ open, onOpenChange, mealName, entry, onSave }: 
 
           {error && <FormError>{error}</FormError>}
 
-          <DialogFooter>
+          <DialogFooter pinned>
             <Button
               type="button"
               variant="outline"

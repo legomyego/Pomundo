@@ -15,11 +15,11 @@ type Lang = keyof typeof TEXTS;
 /** The language is in a cookie, see src/i18n. */
 function readLang(): Lang {
   const lang = /(?:^|; )NEXT_LOCALE=(\w+)/.exec(document.cookie)?.[1] ?? "";
-  return lang in TEXTS ? (lang as Lang) : "ru";
+  return lang in TEXTS ? (lang as Lang) : "en";
 }
 
 export default function GlobalError({ error }: { error: unknown; retry: () => void }) {
-  const lang = useSyncExternalStore(() => () => {}, readLang, () => "ru" as const);
+  const lang = useSyncExternalStore(() => () => {}, readLang, () => "en" as const);
   const t = TEXTS[lang];
   useEffect(() => reportError("screen", error, "layout"), [error]);
 

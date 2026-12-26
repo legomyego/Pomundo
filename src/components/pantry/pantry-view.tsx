@@ -7,6 +7,7 @@ import { Loading } from "@/components/layout/loading";
 import { ExpiryNote } from "@/components/pantry/best-before";
 import { AbsentFoods } from "@/components/pantry/absent-foods";
 import { CookDialog } from "@/components/pantry/cook-dialog";
+import { GramsLeft } from "@/components/pantry/grams-left";
 import { ItemDialog } from "@/components/pantry/item-dialog";
 import { PlannedDishes } from "@/components/pantry/planned-dishes";
 import { PurchaseForm } from "@/components/pantry/purchase-form";
@@ -16,11 +17,13 @@ import { SyncStatus } from "@/components/sync/sync-status";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { NativeSelect } from "@/components/ui/select";
 import { useFoodIndex } from "@/lib/foods/all-foods";
 import { isDish } from "@/lib/foods/kinds";
-import { daysToExpiry, SOON_DAYS } from "@/lib/pantry/expiry";
+import { daysToExpiry, isDue, SOON_DAYS } from "@/lib/pantry/expiry";
 import { reservedGrams } from "@/lib/pantry/reserve";
-import { isLow, isRemoved } from "@/lib/pantry/stock";
+import { PANTRY_SORTS, pantrySort, type PantrySort } from "@/lib/pantry/sort";
+import { isLow, isRemoved, isUnknownAmount, shareLeft } from "@/lib/pantry/stock";
 import type { PantryItem } from "@/lib/pantry/types";
 import { useAppData } from "@/lib/store/store";
 import { useToday } from "@/lib/use-today";
@@ -33,6 +36,7 @@ export function PantryView() {
   const tf = useTranslations("food");
   const data = useAppData();
   const foods = useFoodIndex(data);
+  const sort = pantrySort.use();
   const [adding, setAdding] = useState<FoodDialogStart | null>(null);
   const [cooking, setCooking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -45,26 +49,39 @@ export function PantryView() {
     const days = daysToExpiry(item, today);
     return days !== null && days <= SOON_DAYS ? days : SOON_DAYS + 1;
   };
-  const items = data.pantry
-    .filter((i) => !isRemoved(i))
-    .sort(
-      (a, b) =>
-        urgency(a) - urgency(b) || Number(isLow(b)) - Number(isLow(a)) || name(a.foodId).localeCompare(name(b.foodId)),
-    );
+  const stock = data.pantry.filter((i) => !isRemoved(i));
+  /** Foods whose package is not known come after all the others. */
+  const share = (item: PantryItem) => shareLeft(item) ?? 2;
+  const byName = (a: PantryItem, b: PantryItem) => name(a.foodId).localeCompare(name(b.foodId));
+  const orders: Record<PantrySort, (a: PantryItem, b: PantryItem) => number> = {
+    urgent: (a, b) => urgency(a) - urgency(b) || Number(isLow(b)) - Number(isLow(a)) || byName(a, b),
+    left: (a, b) => share(a) - share(b) || byName(a, b),
+    name: byName,
+  };
+  const items = stock.sort(orders[sort]);
+  // Whatever the order, what has to be eaten or thrown away today stays on top.
+  const due = items.filter((i) => isDue(i, today)).sort(orders.urgent);
+  const rest = items.filter((i) => !isDue(i, today));
   const isCooked = (item: PantryItem) => isDish(foods.get(item.foodId) ?? {});
-  const cooked = items.filter(isCooked);
-  const bought = items.filter((i) => !isCooked(i));
+  const cooked = rest.filter(isCooked);
+  const bought = rest.filter((i) => !isCooked(i));
   const needsAttention = (item: PantryItem) => urgency(item) <= SOON_DAYS || isLow(item);
   const groups = [
-    { title: tc("ready"), items: cooked },
-    { title: t("attention"), items: bought.filter(needsAttention) },
-    { title: t("atHome"), items: bought.filter((i) => !needsAttention(i)) },
+    { title: t("due"), items: due },
+    ...(sort === "urgent"
+      ? [
+          { title: tc("ready"), items: cooked },
+          { title: t("attention"), items: bought.filter(needsAttention) },
+          { title: t("atHome"), items: bought.filter((i) => !needsAttention(i)) },
+        ]
+      : [{ title: t("atHome"), items: rest }]),
   ];
   const open = data.pantry.find((i) => i.id === openId) ?? null;
 
   const row = (item: PantryItem) => {
     const food = foods.get(item.foodId);
     const low = isLow(item);
+    const left = shareLeft(item);
     const about = [food?.state && tf(`stateWeight.${food.state}`), food?.brand].filter(Boolean).join(" · ");
     const reserved = reservedGrams(item.id, data.reservations);
     return (
@@ -79,13 +96,13 @@ export function PantryView() {
             <span className="shrink-0 text-sm tabular-nums">
               {food && isDish(food) ? (
                 <ServingsLeft item={item} food={food} />
-              ) : food?.pieceGrams ? (
+              ) : food?.pieceGrams && !isUnknownAmount(item) ? (
                 t("leftPieces", {
                   grams: item.gramsLeft,
                   n: Math.round((item.gramsLeft / food.pieceGrams) * 10) / 10,
                 })
               ) : (
-                t("left", { grams: item.gramsLeft })
+                <GramsLeft item={item} />
               )}
             </span>
           </span>
@@ -101,9 +118,16 @@ export function PantryView() {
               )}
             </span>
           )}
-          {item.packageGrams && (
+          {left === null ? (
+            <>
+              <span className="text-muted-foreground text-xs">
+                {t(isUnknownAmount(item) ? "unknownLeft" : "noPackage")}
+              </span>
+              <span className="bg-muted-foreground/30 mt-1 h-1.5 rounded-full" />
+            </>
+          ) : (
             <Progress
-              value={(item.gramsLeft / item.packageGrams) * 100}
+              value={left * 100}
               aria-label={name(item.foodId)}
               className={cn("mt-1 h-1.5", low && "[&>*]:bg-destructive bg-destructive/20")}
             />
@@ -130,6 +154,19 @@ export function PantryView() {
         <p className="text-muted-foreground text-sm">{t("empty")}</p>
       ) : (
         <>
+          {items.length > 1 && (
+            <NativeSelect
+              aria-label={t("sort")}
+              value={sort}
+              onChange={(e) => pantrySort.set(e.target.value as PantrySort)}
+            >
+              {PANTRY_SORTS.map((s) => (
+                <option key={s} value={s}>
+                  {t(`sorts.${s}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
           {groups.map(
             (group) =>
               group.items.length > 0 && (

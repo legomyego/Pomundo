@@ -8,7 +8,8 @@
     "pantry": "Pantry",
     "shopping": "Shopping",
     "recipes": "Recipes",
-    "more": "More"
+    "more": "More",
+    "due": "{n, plural, one {# product at or past its date} other {# products at or past their date}}"
   },
   "diary": {
     "title": "Diary",
@@ -71,6 +72,20 @@
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "hasEntries": "has entries"
+  },
+  "editEntry": {
+    "amount": "Change the amount",
+    "totals": "Edit the entry",
+    "title": "Change the amount",
+    "hint": "Enter how much you actually ate.",
+    "half": "Half of {grams} g",
+    "quarter": "Quarter of {grams} g",
+    "part": "How much of it you ate",
+    "wholePart": "All",
+    "halfPart": "Half",
+    "quarterPart": "Quarter",
+    "goesBack": "Goes back to the pantry:",
+    "takesMore": "Also taken from the pantry:"
   },
   "copy": {
     "title": "Copy to another day",
@@ -220,6 +235,7 @@
     "outOfStock": "Out of stock",
     "buy": "Bought more",
     "correct": "Actually left, g",
+    "package": "Package weight, g",
     "discard": "Thrown away, g",
     "save": "Save",
     "threshold": "When to remind to buy",
@@ -250,7 +266,20 @@
     "fixPrice": "Correct the price",
     "wholePrice": "Price of the whole purchase, €",
     "attention": "Needs attention",
-    "atHome": "At home"
+    "atHome": "At home",
+    "due": "Best before today or earlier",
+    "sort": "Order of the list",
+    "noPackage": "Package weight not set",
+    "sorts": {
+      "urgent": "Urgent first",
+      "left": "Least left first",
+      "name": "By name"
+    },
+    "leftOf": "{grams, number} / {package, number} g",
+    "unknownOf": "? / {package, number} g",
+    "unknownLeft": "Amount left unknown",
+    "unknownHint": "The amount left is unknown: what you eat is not taken off, and there is no reminder to buy it. Once you know it, enter it below.",
+    "forget": "I do not know how much is left"
   },
   "shopping": {
     "title": "Shopping list",
@@ -455,7 +484,9 @@
     "line": "{food}: {grams, number} g",
     "lineShort": "{food}: {grams, number} g (there is no more)",
     "notAll": "The other products of the recipe are not in the pantry.",
-    "reserved": "Of these, set aside for a dish: {grams} g"
+    "reserved": "Of these, set aside for a dish: {grams} g",
+    "unknown": "It is in the pantry, but the amount left is unknown, so nothing will be taken off.",
+    "lineUnknown": "{food}: amount left unknown, not taken off"
   },
   "purchase": {
     "by": "Count by",
@@ -579,7 +610,10 @@
     "diary": "If nothing was written down all day",
     "diaryNever": "Do not remind",
     "diaryAt": "Remind at {hour}",
-    "diaryNotReady": "The evening reminder to write down food starts working after the file 20261224120000_water_measurements_diary_reminder.sql."
+    "diaryNotReady": "The evening reminder to write down food starts working after the file 20261224120000_water_measurements_diary_reminder.sql.",
+    "messages": "New messages and offers",
+    "messagesHint": "At once, without the text or names of dishes.",
+    "messagesNotReady": "Notifications about messages will work after the file 20261226120000_messages.sql."
   },
   "extras": {
     "title": "Fibre, salt, sugar",
@@ -618,9 +652,9 @@
     "leave": "Leave",
     "remove": "Remove",
     "leaveTitle": "Leave the family?",
-    "leaveText": "The shared pantry and shopping list stay with the family, and you start with empty ones. The diary does not change.",
+    "leaveText": "The shared pantry and shopping list stay with the family, and you start with empty ones. The diary does not change. The family conversation will disappear for you.",
     "removeTitle": "Remove {name} from the family?",
-    "removeText": "The shared pantry and shopping list stay with you. To bring the person back, a new invitation is needed."
+    "removeText": "The shared pantry and shopping list stay with you. To bring the person back, a new invitation is needed. This person will no longer see the family conversation."
   },
   "reserve": {
     "title": "Set aside for dishes",
@@ -650,8 +684,8 @@
     "end": "End",
     "noName": "No name",
     "endTitle": "Stop working with {name}?",
-    "endClient": "You will no longer see this person's totals, and the plans you made for them will be deleted.",
-    "endTrainer": "The trainer will no longer see your totals, and their plans will be deleted. The entries in your diary stay.",
+    "endClient": "You will no longer see this person's totals, and the plans you made for them will be deleted. Your messages will be deleted for both of you.",
+    "endTrainer": "The trainer will no longer see your totals, and their plans will be deleted. The entries in your diary stay. Your messages will be deleted for both of you.",
     "back": "Back",
     "loading": "Loading…",
     "unavailable": "Could not open. Check the connection and that this person is still your client.",
@@ -707,7 +741,8 @@
     },
     "planned": "{count, plural, one {# dish} other {# dishes}}",
     "needsAccount": "This section starts working once you sign in under <link>“Profile and targets”</link>.",
-    "invites": "Invitations"
+    "invites": "Invitations",
+    "unread": "{count} new"
   },
   "weight": {
     "title": "Weight and measurements",
@@ -778,7 +813,6 @@
     "hintDay": "A whole day is added with one tap, each product to its own meal.",
     "empty": "There are no templates yet. Record the food in the diary, open this window again and save it.",
     "addNamed": "Add: {name}",
-    "delete": "Delete the template: {name}",
     "deleteQuestion": "Delete this template?",
     "saveMeal": "Save this meal as a template",
     "saveDay": "Save this day as a template",
@@ -786,7 +820,8 @@
     "same": "Same as yesterday",
     "sameDay": "The whole day as yesterday",
     "added": "Added: {name}",
-    "undo": "Undo"
+    "undo": "Undo",
+    "actions": "Template actions: {name}"
   },
   "expiry": {
     "purchase": "Best before (optional)",
@@ -1066,10 +1101,14 @@
     "unchecked": "If not ticked, it will be in the pantry under “Not at home”.",
     "kept": "Goes into the pantry as: {food}, {state}",
     "grams": "How much is at home, g",
+    "package": "Weight of a full package, g (if you know it)",
+    "packageOf": "{name}: weight of a full package, grams",
+    "full": "Full",
+    "opened": "Not full",
     "gramsRest": "How much is left, g",
     "gramsOf": "{name}: how much is at home, grams",
     "g": "g",
-    "invalid": "Enter how many grams are at home.",
+    "invalid": "Enter how many grams are at home, or choose “Not full”.",
     "title": "Which of these are at home?",
     "hint": "What you tick goes into the pantry, the rest will be there under “Not at home”. Where the package weight is unknown, the amount from the recipe is filled in: correct it if you have more.",
     "all": "Tick all",
@@ -1077,13 +1116,16 @@
     "absent": "Not at home: {count}",
     "absentHint": "Foods from recipes, the plan and the last month of the diary. They do not go on the shopping list by themselves.",
     "mark": "Mark what is at home",
-    "markHint": "Enter how many grams are at home. This is not a purchase and does not count as spending.",
+    "markHint": "Enter how many grams are at home, or choose “Not full” if you do not know. This is not a purchase and does not count as spending.",
     "have": "At home",
     "toShopping": "Add to the shopping list",
     "listed": "on the shopping list",
     "hide": "Do not show again",
     "cancel": "Cancel",
-    "save": "To the pantry"
+    "save": "To the pantry",
+    "packageIs": "The package",
+    "packageWas": "The package was",
+    "openedHint": "If you do not know how much is left, leave the grams empty. The pantry will show “?”."
   },
   "drafts": {
     "restored": "This is what you entered earlier and did not save.",
@@ -1200,5 +1242,84 @@
     "copied": "Copied",
     "warning": "Do not send this code to anybody: it lets them into your account. It works for 5 minutes.",
     "again": "Sign in in this window"
+  },
+  "talk": {
+    "title": "Messages",
+    "one": "Conversation",
+    "you": "you",
+    "me": "You",
+    "kinds": {
+      "client": "client",
+      "trainer": "trainer"
+    },
+    "nothingYet": "No messages yet",
+    "previewOffer": "offer “{name}”",
+    "unreadLabel": "new",
+    "notifications": "Notifications about messages are turned on in <link>Reminders</link>.",
+    "clientPlan": "Plan",
+    "empty": "Nothing here yet. Write a message or offer food with the “+” button.",
+    "older": "Show earlier",
+    "message": "Message",
+    "send": "Send",
+    "sending": "Sending…",
+    "offline": "No connection. New messages will appear when it is back.",
+    "actions": "Actions",
+    "delete": "Delete for everyone",
+    "deleteTitle": "Delete the message?",
+    "deleteText": "It will disappear for everybody here. What was already recorded or saved from it stays.",
+    "offer": "Offer",
+    "offerFood": "Offer food",
+    "pickFood": "Food or recipe",
+    "pickDiary": "Meal from the diary",
+    "pickDiaryHint": "Choose a dish or a whole meal.",
+    "next": "Next",
+    "offerTitle": "Offer: {name}",
+    "offerHint": "A copy is sent. Your diary does not change.",
+    "to": "To",
+    "comment": "Comment, if needed",
+    "tooBig": "This is too much to send at once. Offer it in parts.",
+    "sent": "Sent: {name}",
+    "sentHint": "The offer “{name}” is in the conversation.",
+    "openConversation": "Open the conversation",
+    "offerKinds": {
+      "food": "Food",
+      "recipe": "Recipe"
+    },
+    "offerMeal": "{count, plural, one {Meal, # item} other {Meal, # items}}",
+    "youOffered": "you offered",
+    "notes": "How to cook",
+    "accepted": "Already used by: {names}",
+    "unknownOffer": "This offer could not be read. Update the app and open the conversation again.",
+    "toDiary": "To diary",
+    "toDiaryAgain": "Add once more",
+    "toRecipes": "To my recipes",
+    "inRecipes": "In your recipes",
+    "toPlan": "Plan for another day",
+    "buyMissing": "Buy what is missing",
+    "inDiary": "In the diary: {place}",
+    "inPlan": "Planned: {place}",
+    "recipeSaved": "Saved to your recipes",
+    "allHome": "Everything is at home, nothing to buy",
+    "bought": "{count, plural, one {On the shopping list: # product} other {On the shopping list: # products}}",
+    "undo": "Undo",
+    "diaryTitle": "To diary: {name}",
+    "planTitle": "To plan: {name}",
+    "offeredBy": "Offered by {name}",
+    "portions": "Portions",
+    "weight": "Weight, g",
+    "left": "{left} of {target} kcal will be left after this",
+    "over": "This is {over} kcal over the target",
+    "notAtHome": "Not at home: {foods}",
+    "willBeBought": "Will go to the shopping list: {foods}",
+    "toShopping": "Add to the shopping list",
+    "inShopping": "Added to the shopping list",
+    "write": "Add",
+    "plan": "To plan",
+    "problem": {
+      "gone": "This conversation is over: the shared family or the work with the trainer has ended.",
+      "limit": "Too many messages today. Try again tomorrow.",
+      "not_ready": "Messages are not set up in the database yet.",
+      "failed": "It did not work. Check the connection and try again."
+    }
   }
 }

@@ -4,6 +4,7 @@ import type { FoodIndex } from "@/lib/foods/all-foods";
 import type { Food } from "@/lib/foods/types";
 import { DEFAULT_TARGETS, deviation, sumMacros, type Macros } from "@/lib/nutrition";
 import { daysToExpiry } from "@/lib/pantry/expiry";
+import { isUnknownAmount } from "@/lib/pantry/stock";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { Recipe } from "@/lib/recipes/types";
 import type { AppData } from "@/lib/store/data";
@@ -28,7 +29,11 @@ const n = (value: number) => String(Math.round(value * 10) / 10);
 const macros = (m: Macros) => `${n(m.kcal)}/${n(m.protein)}/${n(m.fat)}/${n(m.carbs)}`;
 const words = (m: Macros) => `${n(m.kcal)} kcal, protein ${n(m.protein)}, fat ${n(m.fat)}, carbs ${n(m.carbs)}`;
 /** A name must not break the lines and columns. */
-const clean = (text: string) => text.replace(/[\s|]+/g, " ").trim().slice(0, 80);
+const clean = (text: string) =>
+  text
+    .replace(/[\s|]+/g, " ")
+    .trim()
+    .slice(0, 80);
 
 export function buildContext(
   data: AppData,
@@ -56,10 +61,14 @@ export function buildContext(
     })
     .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity))
     .slice(0, MAX_STOCK)
-    .map(({ item, food, days }) => line(food, n(item.gramsLeft), days === null ? "-" : String(days)));
+    .map(({ item, food, days }) =>
+      line(food, isUnknownAmount(item) ? "?" : n(item.gramsLeft), days === null ? "-" : String(days)),
+    );
 
   const inStock = new Set([...foods.values()].map((f) => f.id));
-  const recent = [...new Set([...data.entries].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((e) => e.foodId))]
+  const recent = [
+    ...new Set([...data.entries].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((e) => e.foodId)),
+  ]
     .flatMap((id) => {
       const food = id && !inStock.has(id) ? index.get(id) : undefined;
       return food ? [food] : [];
@@ -95,7 +104,10 @@ export function buildContext(
     `Eaten today: ${words(eaten)}`,
     `Left today: ${words(deviation(target, eaten))}`,
     ...section("Meals (code | name | eaten today):", mealLines),
-    ...section("At home (code | food | state | g left | days to the best-before date | kcal/protein/fat/carbs per 100 g):", stock),
+    ...section(
+      "At home (code | food | state | g left, ? = unknown | days to the best-before date | kcal/protein/fat/carbs per 100 g):",
+      stock,
+    ),
     ...section("Recipes of the user (code | dish | g in one serving | kcal/protein/fat/carbs per 100 g):", dishes),
     ...section("Foods eaten lately, not at home now (code | food | state | kcal/protein/fat/carbs per 100 g):", recent),
   ].join("\n");

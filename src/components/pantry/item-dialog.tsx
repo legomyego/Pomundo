@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { BestBefore } from "@/components/pantry/best-before";
 import { EatServing, UndoCooking } from "@/components/pantry/dish-actions";
+import { GramsLeft } from "@/components/pantry/grams-left";
 import { MoveHistory } from "@/components/pantry/move-history";
 import { PurchaseForm } from "@/components/pantry/purchase-form";
 import { ServingsLeft } from "@/components/pantry/servings-left";
@@ -23,7 +24,7 @@ import { MAX_STOCK_GRAMS } from "@/lib/max-amounts";
 import { formatInput, parseNumber } from "@/lib/numbers";
 import { pantryActions } from "@/lib/pantry/actions";
 import { priceList, servingCost } from "@/lib/pantry/cost";
-import { daysLeft, lowThreshold, pricePerGram } from "@/lib/pantry/stock";
+import { daysLeft, isUnknownAmount, lowThreshold, pricePerGram } from "@/lib/pantry/stock";
 import type { PantryItem } from "@/lib/pantry/types";
 import { canExtend } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
@@ -66,6 +67,7 @@ function ItemDetails({ item, food, onClose }: { item: PantryItem; food: Food | n
     );
   }
 
+  const unknown = isUnknownAmount(item);
   const days = daysLeft(item, data.moves, now);
   const perGram = pricePerGram(item.id, data.moves);
   const dish = food !== null && isDish(food);
@@ -77,8 +79,9 @@ function ItemDetails({ item, food, onClose }: { item: PantryItem; food: Food | n
       <DialogDescription asChild>
         <div className="space-y-1">
           <p className="text-foreground text-xl font-semibold tabular-nums">
-            {dish ? <ServingsLeft item={item} food={food} /> : t("left", { grams: item.gramsLeft })}
+            {dish ? <ServingsLeft item={item} food={food} /> : <GramsLeft item={item} />}
           </p>
+          {unknown && <p>{t("unknownHint")}</p>}
           {days !== null && <p>{t("daysLeft", { days })}</p>}
           {perGram !== null && <p>{t("price", { price: price(perGram * 1000) })}</p>}
           {cost && (
@@ -106,12 +109,35 @@ function ItemDetails({ item, food, onClose }: { item: PantryItem; food: Food | n
 
       <div className="grid grid-cols-2 items-end gap-3">
         <GramsForm id="stock-left" label={t("correct")} min={0} onSave={(g) => pantryActions.correct(item, g)} />
-        <GramsForm id="stock-discard" label={t("discard")} min={1} onSave={(g) => pantryActions.discard(item, g)} />
+        {!unknown && (
+          <GramsForm id="stock-discard" label={t("discard")} min={1} onSave={(g) => pantryActions.discard(item, g)} />
+        )}
+        {!dish && (
+          <GramsForm
+            // Another weight comes with a purchase: the field has to show it.
+            key={item.packageGrams}
+            id="stock-package"
+            label={t("package")}
+            min={1}
+            initial={formatInput(item.packageGrams)}
+            onSave={(g) => pantryActions.setPackage(item, g)}
+          />
+        )}
       </div>
+      {!dish && !unknown && item.gramsLeft > 0 && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={() => pantryActions.forgetAmount(item)}
+        >
+          {t("forget")}
+        </Button>
+      )}
 
       {canExtend(data) && item.gramsLeft > 0 && <BestBefore item={item} />}
 
-      {!dish && <Threshold item={item} />}
+      {!dish && !unknown && <Threshold item={item} />}
 
       <MoveHistory item={item} food={food} data={data} foods={foods} />
 

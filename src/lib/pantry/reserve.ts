@@ -72,6 +72,12 @@ const spent = new Map<string, Reservation[]>();
  * `key` is for restoreReservations().
  */
 export function spendReservations(recipeId: string, uses: StockUse[], key: string): Change[] {
+  spent.delete(key);
+  return addSpentReservations(recipeId, uses, key);
+}
+
+/** The same when more of the dish was eaten than written down at first. */
+export function addSpentReservations(recipeId: string, uses: StockUse[], key: string): Change[] {
   const planned = getData()
     .reservations.filter((r) => r.recipeId === recipeId)
     .sort((a, b) => (a.plannedFor ?? "").localeCompare(b.plannedFor ?? ""));
@@ -92,7 +98,7 @@ export function spendReservations(recipeId: string, uses: StockUse[], key: strin
           : [{ kind: "reservation", op: "put", value: { ...r, grams: left } }];
       });
   });
-  if (used.length > 0) spent.set(key, used);
+  if (used.length > 0) spent.set(key, [...(spent.get(key) ?? []), ...used]);
   return changes;
 }
 

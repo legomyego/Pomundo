@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { EMPTY_MACROS, MACRO_FIELDS, MacroInputs, type MacroFields } from "@/components/diary/macro-inputs";
+import { EMPTY_MACROS, MACRO_FIELDS, MacroInputs, toMacroFields, type MacroFields } from "@/components/diary/macro-inputs";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +15,8 @@ import {
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { partOf } from "@/lib/diary/edit";
+import type { DiaryEntry } from "@/lib/diary/types";
 import { useDraft } from "@/lib/drafts";
 import { parseNumber } from "@/lib/numbers";
 import type { Macros } from "@/lib/nutrition";
@@ -23,18 +25,31 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mealName: string;
+  /** The entry to correct. Missing = a new one. */
+  entry?: DiaryEntry;
   onSave: (entry: Macros & { note: string | null }) => void;
 };
 
 const EMPTY: { note: string; values: MacroFields } = { note: "", values: EMPTY_MACROS };
 
-export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) {
+export function AddEntryDialog({ open, onOpenChange, mealName, entry, onSave }: Props) {
   const t = useTranslations("diary");
-  const { value: form, set: setForm, reset: resetForm } = useDraft("diary/quick-entry", EMPTY);
+  const te = useTranslations("editEntry");
+  const {
+    value: form,
+    set: setForm,
+    clear: clearDraft,
+    reset: resetForm,
+  } = useDraft(
+    entry ? `diary/entry/${entry.id}` : "diary/quick-entry",
+    entry ? { note: entry.note ?? "", values: toMacroFields(entry) } : EMPTY,
+  );
   const { note, values } = form;
   const [error, setError] = useState<string | null>(null);
 
   function reset() {
+    // The window of an entry is gone at once, before the draft follows the form.
+    clearDraft();
     resetForm();
     setError(null);
   }
@@ -95,10 +110,36 @@ export function AddEntryDialog({ open, onOpenChange, mealName, onSave }: Props) 
             />
           </div>
 
+          {entry && (
+            <div className="grid gap-2">
+              <p className="text-sm font-medium">{te("part")}</p>
+              <div className="flex flex-wrap gap-2">
+                {([["wholePart", 1], ["halfPart", 0.5], ["quarterPart", 0.25]] as const).map(([label, share]) => (
+                  <Button
+                    key={label}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setForm((f) => ({ ...f, values: toMacroFields(partOf(entry, share)) }))}
+                  >
+                    {te(label)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {error && <FormError>{error}</FormError>}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (entry) reset();
+                onOpenChange(false);
+              }}
+            >
               {t("cancel")}
             </Button>
             <Button type="submit">{t("save")}</Button>

@@ -13,24 +13,23 @@ export type PlannedInput = Omit<PlannedMeal, "id" | "eaten" | "createdAt">;
 const put = (value: PlannedMeal): Change => ({ kind: "planned", op: "put", value });
 
 export const plannerActions = {
-  add(...items: PlannedInput[]): void {
+  /** Returns the ids. */
+  add(...items: PlannedInput[]): string[] {
     const now = Date.now();
-    change(
-      ...items.map((item, i) =>
-        put({
-          ...item,
-          mealId: resolveId(item.mealId),
-          foodId: item.foodId && resolveId(item.foodId),
-          id: newId(),
-          eaten: false,
-          createdAt: new Date(now + i).toISOString(),
-        }),
-      ),
-    );
+    const meals = items.map((item, i) => ({
+      ...item,
+      mealId: resolveId(item.mealId),
+      foodId: item.foodId && resolveId(item.foodId),
+      id: newId(),
+      eaten: false,
+      createdAt: new Date(now + i).toISOString(),
+    }));
+    change(...meals.map(put));
+    return meals.map((m) => m.id);
   },
 
-  delete(id: string): void {
-    change({ kind: "planned", op: "delete", id });
+  delete(...ids: string[]): void {
+    change(...ids.map((id): Change => ({ kind: "planned", op: "delete", id })));
   },
 
   setEaten(item: PlannedMeal, eaten: boolean): void {

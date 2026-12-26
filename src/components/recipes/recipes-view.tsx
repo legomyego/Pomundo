@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarPlus, CookingPot, Link2, Plus } from "lucide-react";
+import { CalendarPlus, CookingPot, Link2, Plus, Send } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
 import { Loading } from "@/components/layout/loading";
 import { CookDialog } from "@/components/pantry/cook-dialog";
@@ -12,6 +12,7 @@ import { LINK_DRAFT, LinkImport } from "@/components/recipes/link-import";
 import { RecipeEditor, type RecipeFields } from "@/components/recipes/recipe-editor";
 import { RecipePlanDialog } from "@/components/recipes/recipe-plan-dialog";
 import { SyncStatus } from "@/components/sync/sync-status";
+import { useOffering } from "@/components/talk/use-offering";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { listDrafts, loadDraft, RECIPE_DRAFT, removeDraft, saveDraft } from "@/lib/drafts";
@@ -19,10 +20,12 @@ import { useFoodIndex } from "@/lib/foods/all-foods";
 import { newId } from "@/lib/ids";
 import { priceList, servingCost } from "@/lib/pantry/cost";
 import { cookedItem } from "@/lib/pantry/stock";
+import { recipePortion } from "@/lib/planner/portion";
 import { recipeFacts } from "@/lib/recipes/calc";
 import type { RecipeInput } from "@/lib/recipes/types";
 import { canExtend, type AppData } from "@/lib/store/data";
 import { useAppData } from "@/lib/store/store";
+import { offerPortion } from "@/lib/talk/offer";
 
 /** The draft whose editor is open, so that the tab opens where it was left. */
 const OPEN_KEY = "recipes/open";
@@ -43,7 +46,9 @@ function Recipes({ data }: { data: AppData }) {
   const price = usePrice();
   const td = useTranslations("diary");
   const line = useMacroLine();
+  const to = useTranslations("talk");
   const foods = useFoodIndex(data);
+  const { offer, dialog: offerDialog } = useOffering();
   /** The key of the draft being edited. null = the list. */
   const [editing, setEditing] = useState(() => {
     const open = loadDraft<string>(OPEN_KEY);
@@ -197,6 +202,18 @@ function Recipes({ data }: { data: AppData }) {
                       <CookingPot />
                       {tc("open")}
                     </Button>
+                    {offer && facts.missing === 0 && facts.grams > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          offer(offerPortion(recipePortion(recipe, facts.per100, facts.servingGrams), foods, data))
+                        }
+                      >
+                        <Send />
+                        {to("offer")}
+                      </Button>
+                    )}
                   </div>
                 </Card>
               </li>
@@ -204,6 +221,7 @@ function Recipes({ data }: { data: AppData }) {
           })}
         </ul>
       )}
+      {offerDialog}
       {planned && <RecipePlanDialog recipe={planned} data={data} foods={foods} onClose={() => setPlanning(null)} />}
       {cooking && <CookDialog open onClose={() => setCooking(null)} recipeId={cooking} data={data} foods={foods} />}
       <SyncStatus className="text-center" />

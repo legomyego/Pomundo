@@ -20,7 +20,7 @@ import { addDays, fromDateKey } from "@/lib/dates";
 import { copyEntries, planCopyStock } from "@/lib/diary/copy";
 import type { DiaryEntry, MealSlot } from "@/lib/diary/types";
 import { useFoodIndex } from "@/lib/foods/all-foods";
-import type { StockPlan } from "@/lib/pantry/stock";
+import { isUnknownAmount, type StockPlan } from "@/lib/pantry/stock";
 import type { AppData } from "@/lib/store/data";
 import { useToday } from "@/lib/use-today";
 
@@ -120,9 +120,12 @@ function CopyForm({ data, source, mealName, onClose, onOpenDay }: Props & { sour
       </div>
       {stock.length > 0 && (
         <StockChoice label={ts("use")} checked={fromStock} onChange={setFromStock}>
-          {stock.map(({ itemId, foodId, grams, short }) => (
+          {stock.map(({ itemId, foodId, grams, short, unknown }) => (
             <span key={itemId} className="block">
-              {ts(short ? "lineShort" : "line", { food: foods.get(foodId)?.name ?? "", grams: Math.round(grams) })}
+              {ts(unknown ? "lineUnknown" : short ? "lineShort" : "line", {
+                food: foods.get(foodId)?.name ?? "",
+                grams: Math.round(grams),
+              })}
             </span>
           ))}
         </StockChoice>
@@ -139,13 +142,14 @@ function CopyForm({ data, source, mealName, onClose, onOpenDay }: Props & { sour
   );
 }
 
-type StockLine = { itemId: string; foodId: string; grams: number; short: boolean };
+type StockLine = { itemId: string; foodId: string; grams: number; short: boolean; unknown: boolean };
 
 /** One line per food in the stock, even when several entries need it. */
 function stockLines(plans: StockPlan[][]): StockLine[] {
   const lines = new Map<string, StockLine>();
   for (const { item, grams } of plans.flat()) {
-    const line = lines.get(item.id) ?? { itemId: item.id, foodId: item.foodId, grams: 0, short: false };
+    const empty = { itemId: item.id, foodId: item.foodId, grams: 0, short: false, unknown: isUnknownAmount(item) };
+    const line = lines.get(item.id) ?? empty;
     lines.set(item.id, {
       ...line,
       grams: line.grams + Math.min(grams, item.gramsLeft),

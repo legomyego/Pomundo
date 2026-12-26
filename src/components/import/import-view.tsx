@@ -114,7 +114,7 @@ function Import({ data }: { data: AppData }) {
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             <p>{t("doneHint")}</p>
-            <SyncStatus />
+            <SyncStatus always />
             <div className="flex flex-wrap gap-2">
               <Button asChild>
                 <Link href="/">{t("openDiary")}</Link>

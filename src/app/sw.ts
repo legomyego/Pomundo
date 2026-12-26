@@ -41,14 +41,15 @@ type PushMessage = { title: string; body: string; url: string; tag?: string };
 // Sent by supabase/functions/reminders.
 self.addEventListener("push", (event) => {
   const { title, body, url, tag = "shopping" } = event.data?.json() as PushMessage;
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon: "/icons/icon-192.png",
-      tag, // A new reminder replaces the old one of the same kind.
-      data: { url },
-    }),
-  );
+  // A new reminder or message replaces the old one of the same kind, but not silently.
+  const options: NotificationOptions & { renotify: boolean } = {
+    body,
+    icon: "/icons/icon-192.png",
+    tag,
+    renotify: true,
+    data: { url },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {

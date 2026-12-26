@@ -17,6 +17,7 @@ import { CopyDialog, type CopySource } from "@/components/diary/copy-dialog";
 import { DayExtras } from "@/components/diary/day-extras";
 import { DaySummary } from "@/components/diary/day-summary";
 import { DishEditor, loadOpenDish, newDish, type OpenDish } from "@/components/diary/dish-editor";
+import { EditEntryDialog } from "@/components/diary/edit-entry-dialog";
 import { FromDayDialog } from "@/components/diary/from-day-dialog";
 import { MealCard } from "@/components/diary/meal-card";
 import { useMealName } from "@/components/diary/meal-name";
@@ -27,6 +28,7 @@ import { FoodDialog, type FoodDialogStart } from "@/components/search/search-dia
 import { DayDialog } from "@/components/suggest/day-dialog";
 import { SuggestDialog } from "@/components/suggest/suggest-dialog";
 import { SyncStatus } from "@/components/sync/sync-status";
+import { useOffering } from "@/components/talk/use-offering";
 import { TemplatesDialog, type TemplatePlace } from "@/components/templates/templates-dialog";
 import { PlanCard } from "@/components/trainer/plan-card";
 import { diaryActions, type DeletedEntry } from "@/lib/diary/local-store";
@@ -39,6 +41,7 @@ import { useShopping } from "@/lib/shopping/use-shopping";
 import type { Recipe } from "@/lib/recipes/types";
 import { canExtend, type AppData } from "@/lib/store/data";
 import { resolveId, useAppData } from "@/lib/store/store";
+import { makeOffer } from "@/lib/talk/offer";
 import { addAgain } from "@/lib/templates/actions";
 import type { TemplateItem } from "@/lib/templates/types";
 import { useToday } from "@/lib/use-today";
@@ -61,6 +64,7 @@ function Diary({ state }: { state: AppData }) {
   const format = useFormatter();
   const foods = useFoodIndex(state);
   const { lacks } = useShopping(state);
+  const { offer, dialog: offerDialog } = useOffering();
   const today = useToday();
   /** null = today, whatever day it is by now. */
   const [otherDay, setOtherDay] = useState<string | null>(null);
@@ -84,6 +88,8 @@ function Diary({ state }: { state: AppData }) {
   /** The meal that gets food of another day. */
   const [fillingFromDay, setFillingFromDay] = useState<MealSlot | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  /** The entry being corrected. */
+  const [correcting, setCorrecting] = useState<{ entry: DiaryEntry; meal: MealSlot } | null>(null);
   /** The entry just deleted, to bring it back. */
   const [deleted, setDeleted] = useState<DeletedEntry | null>(null);
   const [deleting, setDeleting] = useState<MealSlot | null>(null);
@@ -147,6 +153,11 @@ function Diary({ state }: { state: AppData }) {
     const name = entries.length === 1 ? (entries[0].note ?? t("quickEntry")) : mealName(meal);
     const ids = addAgain(entries, today, meal.id, foods);
     setAdded({ date, mealId: meal.id, ids, text: tc("doneToday", { name }) });
+  }
+
+  function offerEntries(entries: DiaryEntry[], meal: MealSlot) {
+    const name = entries.length === 1 ? entries[0].note : null;
+    offer?.(makeOffer(name ?? mealName(meal), entries, foods, state));
   }
 
   const addedNotice = added && (
@@ -274,9 +285,11 @@ function Diary({ state }: { state: AppData }) {
                   }
                 />
               }
+              onEditEntry={(entry) => setCorrecting({ entry, meal })}
               onCopyEntry={(entry) =>
                 setCopying({ date, mealId: meal.id, title: entry.note ?? t("quickEntry"), entries: [entry] })
               }
+              onOffer={offer && ((entries) => offerEntries(entries, meal))}
               onDeleteEntry={(id) => setDeleted(diaryActions.deleteEntry(id))}
               notice={
                 <>
@@ -359,6 +372,16 @@ function Diary({ state }: { state: AppData }) {
         onSave={(entry) => addingTo && diaryActions.addEntry({ ...entry, date, mealId: addingTo.id })}
       />
 
+      {correcting && (
+        <EditEntryDialog
+          entry={correcting.entry}
+          data={state}
+          foods={foods}
+          mealName={mealName(correcting.meal)}
+          onClose={() => setCorrecting(null)}
+        />
+      )}
+
       <CalendarDialog
         open={calendarOpen}
         onClose={() => setCalendarOpen(false)}
@@ -393,10 +416,19 @@ function Diary({ state }: { state: AppData }) {
         }}
       />
 
+      {offerDialog}
+
       <TemplatesDialog
         data={state}
         place={templates}
         onAdd={(items, name) => templates && fill(items, templates.mealId, name)}
+        onOffer={
+          offer &&
+          ((items, name) => {
+            setTemplates(null);
+            offer(makeOffer(name, items, foods, state));
+          })
+        }
         onClose={() => setTemplates(null)}
       />
 

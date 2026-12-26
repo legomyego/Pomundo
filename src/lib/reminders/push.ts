@@ -14,6 +14,8 @@ export type ReminderSettings = {
   hour: number;
   /** When to remind that nothing is in the diary today, null = never. Missing = the database cannot do it yet. */
   diaryHour?: number | null;
+  /** Tell at once about messages of the family and the trainer. Missing = the database cannot do it yet. */
+  messages?: boolean;
 };
 
 const DEFAULT_SETTINGS: ReminderSettings = { enabled: false, weekday: null, hour: 10 };
@@ -55,22 +57,24 @@ export async function loadReminders(): Promise<ReminderState> {
   const { data: auth } = await db.auth.getSession();
   if (!auth.session) return { kind: "signed_out" };
 
-  let withDiary = true;
-  let { data, error } = await db
-    .from(TABLE)
-    .select("enabled, weekday, hour, diaryHour:diary_hour")
-    .maybeSingle<ReminderSettings>();
+  const load = (more: string) => db.from(TABLE).select(`enabled, weekday, hour${more}`).maybeSingle<ReminderSettings>();
+  // The columns come with the migrations water_measurements_diary_reminder and messages.
+  let added: Partial<ReminderSettings> = { diaryHour: DIARY_HOUR, messages: true };
+  let { data, error } = await load(", diaryHour:diary_hour, messages");
   if (error?.code === "42703") {
-    // The column comes with the water_measurements_diary_reminder migration.
-    withDiary = false;
-    ({ data, error } = await db.from(TABLE).select("enabled, weekday, hour").maybeSingle<ReminderSettings>());
+    added = { diaryHour: DIARY_HOUR };
+    ({ data, error } = await load(", diaryHour:diary_hour"));
+  }
+  if (error?.code === "42703") {
+    added = {};
+    ({ data, error } = await load(""));
   }
   // The table comes with the reminders migration.
   if (error) return { kind: error.code === "PGRST205" || error.code === "42P01" ? "not_ready" : "failed" };
   const subscribed = Notification.permission === "granted" && (await currentSubscription()) !== null;
   return {
     kind: "ready",
-    settings: data ?? { ...DEFAULT_SETTINGS, ...(withDiary && { diaryHour: DIARY_HOUR }) },
+    settings: data ?? { ...DEFAULT_SETTINGS, ...added },
     subscribed,
   };
 }

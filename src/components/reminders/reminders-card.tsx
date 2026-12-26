@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { NeedsAccount } from "@/components/layout/needs-account";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import {
@@ -22,7 +23,7 @@ type Notice = "saved" | "test_sent" | "test_nobody" | RemindersError["reason"];
 
 const DIARY_HOURS = [17, 18, 19, 20, 21, 22, 23];
 
-/** Push reminders about what to buy. */
+/** Push reminders about what to buy and about messages. */
 export function RemindersCard() {
   const t = useTranslations("reminders");
   const [state, setState] = useState<ReminderState | null>(null);
@@ -154,6 +155,21 @@ function Controls({ initial }: { initial: Extract<ReminderState, { kind: "ready"
             </div>
           ) : (
             <p className="text-muted-foreground text-xs break-words">{t("diaryNotReady")}</p>
+          )}
+          {settings.messages !== undefined ? (
+            <label className="flex items-start gap-2">
+              <Checkbox
+                checked={settings.messages}
+                disabled={busy}
+                onCheckedChange={(messages) => update({ messages })}
+              />
+              <span className="min-w-0">
+                {t("messages")}
+                <span className="text-muted-foreground block text-xs">{t("messagesHint")}</span>
+              </span>
+            </label>
+          ) : (
+            <p className="text-muted-foreground text-xs break-words">{t("messagesNotReady")}</p>
           )}
           <div className="flex flex-wrap gap-2">
             <Button

@@ -17,8 +17,8 @@ const DAYS = 14;
 type ListProps = {
   entries: DiaryEntry[];
   meals: MealSlot[];
-  /** The day that is being filled: its own food is not offered. */
-  date: string;
+  /** The day that is being filled: its own food is not offered. null = every day is. */
+  date: string | null;
   today: string;
   mealName: (meal: MealSlot) => string;
   onAdd: (entries: DiaryEntry[], name: string) => void;
@@ -49,7 +49,8 @@ export function FromDayDialog({ meal, onClose, ...list }: Props) {
 
 const plain = (text: string) => text.toLowerCase().replaceAll("ё", "е");
 
-function DayList({ entries, meals, date, today, mealName, onAdd }: ListProps) {
+/** What was eaten, day by day, to pick a dish or a whole meal. */
+export function DayList({ entries, meals, date, today, mealName, onAdd }: ListProps) {
   const t = useTranslations("fromDay");
   const td = useTranslations("diary");
   const tc = useTranslations("copy");

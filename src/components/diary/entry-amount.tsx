@@ -13,7 +13,14 @@ import { useFoodIndex, type FoodIndex } from "@/lib/foods/all-foods";
 import type { Food } from "@/lib/foods/types";
 import { macrosForGrams } from "@/lib/nutrition";
 import { reservedGrams } from "@/lib/pantry/reserve";
-import { cookedItem, planRecipeStock, planStock, toStockUse, type StockPlan } from "@/lib/pantry/stock";
+import {
+  cookedItem,
+  isUnknownAmount,
+  planRecipeStock,
+  planStock,
+  toStockUse,
+  type StockPlan,
+} from "@/lib/pantry/stock";
 import { recipeFacts } from "@/lib/recipes/calc";
 import { useAppData } from "@/lib/store/store";
 
@@ -40,6 +47,7 @@ export function FoodAmount({ resolve, onSave, ...context }: AmountContext & Save
       extra={(grams) => {
         const stock = plan(grams ?? 0);
         if (!stock) return home.question(grams);
+        if (isUnknownAmount(stock.item)) return <p className="text-muted-foreground text-xs">{ts("unknown")}</p>;
         const { converted } = stock;
         const reserved = reservedGrams(stock.item.id, data?.reservations ?? []);
         return (
@@ -132,6 +140,7 @@ export function RecipeAmount({ recipe, onSave, ...context }: RecipeAmountContext
 function PlanLine({ plan, foods }: { plan: StockPlan; foods: FoodIndex }) {
   const t = useTranslations("stock");
   const food = foods.get(plan.item.foodId)?.name ?? "";
+  if (isUnknownAmount(plan.item)) return <span className="block">{t("lineUnknown", { food })}</span>;
   return plan.grams > plan.item.gramsLeft ? (
     <span className="block">{t("lineShort", { food, grams: plan.item.gramsLeft })}</span>
   ) : (

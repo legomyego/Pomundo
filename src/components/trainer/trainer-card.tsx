@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { shortName } from "@/lib/household/types";
 import { useAppData } from "@/lib/store/store";
 import { syncNow, useSyncStatus } from "@/lib/store/sync";
+import { refreshConversations } from "@/lib/talk/conversations";
 import { acceptTrainer, endAgreement, loadPeople, type TrainerPeople } from "@/lib/trainer/remote";
 
 type Ending = { id: string; name: string | null; role: "client" | "trainer" };
@@ -72,6 +73,7 @@ export function TrainerCard() {
               await acceptTrainer(code);
               setPeople(await loadPeople());
               void syncNow();
+              void refreshConversations();
             }}
           />
         </section>
@@ -93,6 +95,7 @@ export function TrainerCard() {
             await endAgreement(ending!.id, ending!.role);
             setPeople(await loadPeople());
             void syncNow();
+            void refreshConversations();
           })
         }
       />

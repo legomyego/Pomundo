@@ -35,6 +35,8 @@ type Props = {
   backLabel: string;
   onBack: () => void;
   submitLabel: string;
+  /** The amount to correct. Typing replaces it. */
+  initialGrams?: number;
   /** Replaces the usual question, which depends on the state of the food. */
   amountLabel?: string;
   /** Buttons that fill in the amount, before those for a piece and a package. */
@@ -53,6 +55,7 @@ export function AmountStep({
   backLabel,
   onBack,
   submitLabel,
+  initialGrams,
   amountLabel,
   quick = [],
   extra,
@@ -65,7 +68,7 @@ export function AmountStep({
   const total = useMacroLine();
   const dish = isDish(food);
   // A cooked dish is eaten by servings.
-  const [value, setValue] = useState(dish && food.pieceGrams ? formatInput(food.pieceGrams) : "");
+  const [value, setValue] = useState(formatInput(initialGrams ?? (dish ? food.pieceGrams : null)));
   const [invalid, setInvalid] = useState(false);
 
   const grams = parseNumber(value);
@@ -154,6 +157,7 @@ export function AmountStep({
           inputMode="decimal"
           autoComplete="off"
           value={value}
+          onFocus={initialGrams === undefined ? undefined : (e) => e.currentTarget.select()}
           onChange={(e) => {
             setValue(e.target.value);
             setInvalid(false);

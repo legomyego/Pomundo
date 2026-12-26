@@ -8,7 +8,8 @@
     "pantry": "Krājumi",
     "shopping": "Pirkumi",
     "recipes": "Receptes",
-    "more": "Vēl"
+    "more": "Vēl",
+    "due": "{n, plural, zero {Termiņš šodien vai jau beidzies: # produktu} one {Termiņš šodien vai jau beidzies: # produkts} other {Termiņš šodien vai jau beidzies: # produkti}}"
   },
   "diary": {
     "title": "Dienasgrāmata",
@@ -71,6 +72,20 @@
     "prevMonth": "Iepriekšējais mēnesis",
     "nextMonth": "Nākamais mēnesis",
     "hasEntries": "ir ieraksti"
+  },
+  "editEntry": {
+    "amount": "Mainīt daudzumu",
+    "totals": "Labot ierakstu",
+    "title": "Mainīt daudzumu",
+    "hint": "Norādiet, cik patiesībā apēdāt.",
+    "half": "Puse no {grams} g",
+    "quarter": "Ceturtdaļa no {grams} g",
+    "part": "Cik apēdāt no ierakstītā",
+    "wholePart": "Visu",
+    "halfPart": "Pusi",
+    "quarterPart": "Ceturtdaļu",
+    "goesBack": "Atgriezīsies krājumos:",
+    "takesMore": "Papildus tiks norakstīts no krājumiem:"
   },
   "copy": {
     "title": "Kopēt uz citu dienu",
@@ -220,6 +235,7 @@
     "outOfStock": "Beidzies",
     "buy": "Nopirkts vēl",
     "correct": "Patiesībā atlicis, g",
+    "package": "Iepakojuma svars, g",
     "discard": "Izmests, g",
     "save": "Saglabāt",
     "threshold": "Kad atgādināt nopirkt",
@@ -250,7 +266,20 @@
     "fixPrice": "Labot cenu",
     "wholePrice": "Visa pirkuma cena, €",
     "attention": "Pievērst uzmanību",
-    "atHome": "Ir mājās"
+    "atHome": "Ir mājās",
+    "due": "Termiņš šodien vai jau beidzies",
+    "sort": "Saraksta secība",
+    "noPackage": "Nav norādīts iepakojuma svars",
+    "sorts": {
+      "urgent": "Vispirms steidzamais",
+      "left": "Vispirms tas, kā palicis maz",
+      "name": "Pēc nosaukuma"
+    },
+    "leftOf": "{grams, number} / {package, number} g",
+    "unknownOf": "? / {package, number} g",
+    "unknownLeft": "Atlikums nav zināms",
+    "unknownHint": "Atlikums nav zināms: apēstais netiek norakstīts, un par pirkšanu neatgādināšu. Kad uzzināsiet, ierakstiet to zemāk.",
+    "forget": "Nezinu, cik palicis"
   },
   "shopping": {
     "title": "Pirkumu saraksts",
@@ -455,7 +484,9 @@
     "line": "{food}: {grams, number} g",
     "lineShort": "{food}: {grams, number} g (vairāk nav)",
     "notAll": "Pārējo receptes produktu krājumos nav.",
-    "reserved": "No tiem atlikts ēdienam: {grams} g"
+    "reserved": "No tiem atlikts ēdienam: {grams} g",
+    "unknown": "Produkts ir krājumos, bet atlikums nav zināms, tāpēc nekas netiks norakstīts.",
+    "lineUnknown": "{food}: atlikums nav zināms, netiks norakstīts"
   },
   "purchase": {
     "by": "Kā skaitām",
@@ -579,7 +610,10 @@
     "diary": "Ja dienā nekas nav pierakstīts",
     "diaryNever": "Neatgādināt",
     "diaryAt": "Atgādināt plkst. {hour}",
-    "diaryNotReady": "Vakara atgādinājums pierakstīt ēdienu sāks darboties pēc faila 20261224120000_water_measurements_diary_reminder.sql."
+    "diaryNotReady": "Vakara atgādinājums pierakstīt ēdienu sāks darboties pēc faila 20261224120000_water_measurements_diary_reminder.sql.",
+    "messages": "Jaunas ziņas un piedāvājumi",
+    "messagesHint": "Uzreiz, bez teksta un ēdienu nosaukumiem.",
+    "messagesNotReady": "Paziņojumi par ziņām darbosies pēc faila 20261226120000_messages.sql."
   },
   "extras": {
     "title": "Šķiedrvielas, sāls, cukurs",
@@ -618,9 +652,9 @@
     "leave": "Iziet",
     "remove": "Izņemt",
     "leaveTitle": "Iziet no ģimenes?",
-    "leaveText": "Kopējie krājumi un pirkumu saraksts paliks ģimenei, jums sāksies jauni, tukši. Dienasgrāmata nemainīsies.",
+    "leaveText": "Kopējie krājumi un pirkumu saraksts paliks ģimenei, jums sāksies jauni, tukši. Dienasgrāmata nemainīsies. Kopējā sarakste jums pazudīs.",
     "removeTitle": "Izņemt no ģimenes: {name}?",
-    "removeText": "Kopējie krājumi un pirkumu saraksts paliks jums. Lai cilvēks atgrieztos, būs vajadzīgs jauns uzaicinājums."
+    "removeText": "Kopējie krājumi un pirkumu saraksts paliks jums. Lai cilvēks atgrieztos, būs vajadzīgs jauns uzaicinājums. Kopējo saraksti šis cilvēks vairs neredzēs."
   },
   "reserve": {
     "title": "Atlikts ēdieniem",
@@ -650,8 +684,8 @@
     "end": "Pārtraukt",
     "noName": "Bez vārda",
     "endTitle": "Pārtraukt darbu: {name}?",
-    "endClient": "Jūs vairs neredzēsiet šī cilvēka kopsummas, un viņam sastādītie ēdienplāni tiks dzēsti.",
-    "endTrainer": "Treneris vairs neredzēs jūsu kopsummas, un viņa ēdienplāni tiks dzēsti. Ieraksti jūsu dienasgrāmatā paliks.",
+    "endClient": "Jūs vairs neredzēsiet šī cilvēka kopsummas, un viņam sastādītie ēdienplāni tiks dzēsti. Jūsu sarakste tiks dzēsta abiem.",
+    "endTrainer": "Treneris vairs neredzēs jūsu kopsummas, un viņa ēdienplāni tiks dzēsti. Ieraksti jūsu dienasgrāmatā paliks. Jūsu sarakste tiks dzēsta abiem.",
     "back": "Atpakaļ",
     "loading": "Ielādē…",
     "unavailable": "Neizdevās atvērt. Pārbaudiet internetu un to, vai šis cilvēks joprojām ir jūsu klients.",
@@ -707,7 +741,8 @@
     },
     "planned": "{count, plural, zero {# ēdienu} one {# ēdiens} other {# ēdieni}}",
     "needsAccount": "Sadaļa sāks darboties, kad pieslēgsieties savam kontam sadaļā <link>“Profils un norma”</link>.",
-    "invites": "Ielūgumi"
+    "invites": "Ielūgumi",
+    "unread": "{count, plural, zero {# jaunu} one {# jauna} other {# jaunas}}"
   },
   "weight": {
     "title": "Svars un mērījumi",
@@ -778,7 +813,6 @@
     "hintDay": "Visu dienu var pievienot ar vienu pogu, katru produktu savā ēdienreizē.",
     "empty": "Veidņu vēl nav. Pierakstiet ēdienu dienasgrāmatā, atveriet šo logu vēlreiz un saglabājiet to.",
     "addNamed": "Pievienot: {name}",
-    "delete": "Dzēst veidni: {name}",
     "deleteQuestion": "Dzēst šo veidni?",
     "saveMeal": "Saglabāt šo ēdienreizi kā veidni",
     "saveDay": "Saglabāt šo dienu kā veidni",
@@ -786,7 +820,8 @@
     "same": "Kā vakar",
     "sameDay": "Visa diena kā vakar",
     "added": "Pievienots: {name}",
-    "undo": "Atsaukt"
+    "undo": "Atsaukt",
+    "actions": "Darbības ar veidni: {name}"
   },
   "expiry": {
     "purchase": "Derīgs līdz (nav obligāti)",
@@ -1066,10 +1101,14 @@
     "unchecked": "Bez atzīmes produkts būs krājumu sadaļā “Nav mājās”.",
     "kept": "Krājumos ierakstīšu: {food}, {state}",
     "grams": "Cik ir mājās, g",
+    "package": "Pilna iepakojuma svars, g (ja zināt)",
+    "packageOf": "{name}: pilna iepakojuma svars, grami",
+    "full": "Pilns",
+    "opened": "Nav pilns",
     "gramsRest": "Cik palicis, g",
     "gramsOf": "{name}: cik ir mājās, grami",
     "g": "g",
-    "invalid": "Norādiet, cik gramu ir mājās.",
+    "invalid": "Norādiet, cik gramu ir mājās, vai izvēlieties “Nav pilns”.",
     "title": "Kas no šī ir mājās?",
     "hint": "Atzīmētais nonāks krājumos, pārējais būs turpat sadaļā “Nav mājās”. Ja iepakojuma svars nav zināms, norādīts daudzums no receptes: izlabojiet, ja mājās ir vairāk.",
     "all": "Atzīmēt visus",
@@ -1077,13 +1116,16 @@
     "absent": "Nav mājās: {count}",
     "absentHint": "Produkti no receptēm, plāna un pēdējā mēneša dienasgrāmatas. Paši pirkumu sarakstā nenonāk.",
     "mark": "Atzīmēt, kas ir mājās",
-    "markHint": "Norādiet, cik gramu ir mājās. Tas nav pirkums un izdevumos netiks ieskaitīts.",
+    "markHint": "Norādiet, cik gramu ir mājās, vai izvēlieties “Nav pilns”, ja nezināt. Tas nav pirkums un izdevumos neparādīsies.",
     "have": "Ir mājās",
     "toShopping": "Pirkumu sarakstā",
     "listed": "pirkumu sarakstā",
     "hide": "Vairs nerādīt",
     "cancel": "Atcelt",
-    "save": "Krājumos"
+    "save": "Krājumos",
+    "packageIs": "Kāds ir iepakojums",
+    "packageWas": "Iepakojums bija",
+    "openedHint": "Ja nezināt, cik palicis, atstājiet gramus tukšus. Krājumos būs “?”."
   },
   "drafts": {
     "restored": "Šeit ir iepriekš ievadītais, kas nav saglabāts.",
@@ -1200,5 +1242,84 @@
     "copied": "Nokopēts",
     "warning": "Nevienam nesūtiet šo kodu: ar to var ieiet jūsu kontā. Tas der 5 minūtes.",
     "again": "Ieiet šajā logā"
+  },
+  "talk": {
+    "title": "Sarakste",
+    "one": "Saruna",
+    "you": "jūs",
+    "me": "Jūs",
+    "kinds": {
+      "client": "klients",
+      "trainer": "treneris"
+    },
+    "nothingYet": "Ziņu pagaidām nav",
+    "previewOffer": "piedāvājums “{name}”",
+    "unreadLabel": "jaunas",
+    "notifications": "Paziņojumus par ziņām var ieslēgt sadaļā <link>“Atgādinājumi”</link>.",
+    "clientPlan": "Ēdienplāns",
+    "empty": "Pagaidām tukšs. Uzrakstiet ziņu vai piedāvājiet ēdienu ar pogu “+”.",
+    "older": "Rādīt agrākas",
+    "message": "Ziņa",
+    "send": "Sūtīt",
+    "sending": "Sūta…",
+    "offline": "Nav savienojuma. Jaunās ziņas parādīsies, kad atgriezīsies internets.",
+    "actions": "Darbības",
+    "delete": "Dzēst visiem",
+    "deleteTitle": "Dzēst ziņu?",
+    "deleteText": "Tā pazudīs visiem dalībniekiem. Tas, kas pēc tās jau pierakstīts vai saglabāts, paliks.",
+    "offer": "Piedāvāt",
+    "offerFood": "Piedāvāt ēdienu",
+    "pickFood": "Produkts vai recepte",
+    "pickDiary": "Ēdienreize no dienasgrāmatas",
+    "pickDiaryHint": "Izvēlieties ēdienu vai visu ēdienreizi.",
+    "next": "Tālāk",
+    "offerTitle": "Piedāvāt: {name}",
+    "offerHint": "Tiks nosūtīta kopija. Jūsu dienasgrāmata nemainīsies.",
+    "to": "Kam",
+    "comment": "Komentārs, ja vajag",
+    "tooBig": "Tas ir par daudz, lai nosūtītu uzreiz. Piedāvājiet pa daļām.",
+    "sent": "Nosūtīts: {name}",
+    "sentHint": "Piedāvājums “{name}” jau ir sarakstē.",
+    "openConversation": "Atvērt saraksti",
+    "offerKinds": {
+      "food": "Produkts",
+      "recipe": "Recepte"
+    },
+    "offerMeal": "{count, plural, zero {Ēdienreize, # pozīciju} one {Ēdienreize, # pozīcija} other {Ēdienreize, # pozīcijas}}",
+    "youOffered": "jūs piedāvājāt",
+    "notes": "Kā pagatavot",
+    "accepted": "Jau noderēja: {names}",
+    "unknownOffer": "Šo piedāvājumu neizdevās nolasīt. Atjauniniet lietotni un atveriet saraksti vēlreiz.",
+    "toDiary": "Dienasgrāmatā",
+    "toDiaryAgain": "Pierakstīt vēlreiz",
+    "toRecipes": "Manās receptēs",
+    "inRecipes": "Jūsu receptēs",
+    "toPlan": "Plānot citai dienai",
+    "buyMissing": "Pirkt, kā nav mājās",
+    "inDiary": "Pierakstīts: {place}",
+    "inPlan": "Plānā: {place}",
+    "recipeSaved": "Saglabāts jūsu receptēs",
+    "allHome": "Viss ir mājās, nekas nav jāpērk",
+    "bought": "{count, plural, zero {Pirkumos: # produktu} one {Pirkumos: # produkts} other {Pirkumos: # produkti}}",
+    "undo": "Atcelt",
+    "diaryTitle": "Dienasgrāmatā: {name}",
+    "planTitle": "Plānā: {name}",
+    "offeredBy": "Piedāvā: {name}",
+    "portions": "Porcijas",
+    "weight": "Svars, g",
+    "left": "Pēc tam paliks {left} no {target} kcal",
+    "over": "Tas ir par {over} kcal vairāk nekā norma",
+    "notAtHome": "Mājās nav: {foods}",
+    "willBeBought": "Nonāks pirkumos: {foods}",
+    "toShopping": "Pievienot pirkumiem",
+    "inShopping": "Pievienots pirkumiem",
+    "write": "Pierakstīt",
+    "plan": "Plānā",
+    "problem": {
+      "gone": "Šīs sarunas vairs nav: kopīgā ģimene vai darbs ar treneri ir beidzies.",
+      "limit": "Šodien ziņu ir par daudz. Mēģiniet rīt.",
+      "not_ready": "Sarakste datubāzē vēl nav iestatīta.",
+      "failed": "Neizdevās. Pārbaudiet internetu un mēģiniet vēlreiz."
+    }
   }
 }

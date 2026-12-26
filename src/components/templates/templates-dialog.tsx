@@ -2,11 +2,17 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Trash2 } from "lucide-react";
+import { MoreVertical, Send, Trash2 } from "lucide-react";
 import { useMacroLine } from "@/components/diary/macro-line";
 import { AppDialog } from "@/components/layout/app-dialog";
 import { NeedsDatabase } from "@/components/layout/needs-database";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { DiaryEntry } from "@/lib/diary/types";
 import { sumMacros } from "@/lib/nutrition";
@@ -26,10 +32,12 @@ type Props = {
   data: AppData;
   place: TemplatePlace | null;
   onAdd: (items: TemplateItem[], name: string) => void;
+  /** null = there is nobody to offer food to. */
+  onOffer: ((items: TemplateItem[], name: string) => void) | null;
   onClose: () => void;
 };
 
-export function TemplatesDialog({ data, place, onAdd, onClose }: Props) {
+export function TemplatesDialog({ data, place, onClose, ...actions }: Props) {
   const t = useTranslations("templates");
   return (
     <AppDialog
@@ -41,7 +49,7 @@ export function TemplatesDialog({ data, place, onAdd, onClose }: Props) {
     >
       {place &&
         (canExtend(data) ? (
-          <Templates data={data} place={place} onAdd={onAdd} />
+          <Templates data={data} place={place} {...actions} />
         ) : (
           <NeedsDatabase known={data.extended !== null} />
         ))}
@@ -49,9 +57,12 @@ export function TemplatesDialog({ data, place, onAdd, onClose }: Props) {
   );
 }
 
-function Templates({ data, place, onAdd }: { data: AppData; place: TemplatePlace; onAdd: Props["onAdd"] }) {
+type ListProps = Pick<Props, "data" | "onAdd" | "onOffer"> & { place: TemplatePlace };
+
+function Templates({ data, place, onAdd, onOffer }: ListProps) {
   const t = useTranslations("templates");
   const td = useTranslations("diary");
+  const to = useTranslations("talk");
   const line = useMacroLine();
   const [name, setName] = useState("");
   /** The template that is asked about before it is deleted. */
@@ -77,15 +88,25 @@ function Templates({ data, place, onAdd }: { data: AppData; place: TemplatePlace
                 <Button size="sm" onClick={() => onAdd(x.items, x.name)} aria-label={t("addNamed", { name: x.name })}>
                   {td("add")}
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label={t("delete", { name: x.name })}
-                  onClick={() => setDeleting(x.id)}
-                >
-                  <Trash2 />
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="size-8" aria-label={t("actions", { name: x.name })}>
+                      <MoreVertical />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {onOffer && (
+                      <DropdownMenuItem onSelect={() => onOffer(x.items, x.name)}>
+                        <Send />
+                        {to("offer")}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(x.id)}>
+                      <Trash2 />
+                      {td("delete")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
               {deleting === x.id && (
                 <div className="flex items-center justify-between gap-2">

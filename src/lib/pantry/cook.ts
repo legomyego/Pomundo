@@ -13,7 +13,7 @@ import { move } from "./actions";
 import { withBatch } from "./expiry";
 import { pantryItemId } from "./ids";
 import { restoreReservations, spendReservations } from "./reserve";
-import { planIngredients, toStockUse, type StockPlan } from "./stock";
+import { isUnknownAmount, planIngredients, toStockUse, type StockPlan } from "./stock";
 import type { PantryItem, PantryMove } from "./types";
 
 // Cooking for several days: the products go out of the stock and the dish comes in. All moves of one cooking
@@ -68,6 +68,7 @@ export function cook(cooking: Cooking, foods: FoodIndex): void {
   const { pantry, profile, foods: own } = getData();
   const now = new Date().toISOString();
   const uses = toStockUse(planCooking(recipe, servings, pantry, foods));
+  const unknown = new Set(pantry.filter(isUnknownAmount).map((i) => i.id));
 
   const id = stableId(`dish|${recipe.id}`);
   const existing = pantry.find((i) => i.foodId === id);
@@ -108,7 +109,9 @@ export function cook(cooking: Cooking, foods: FoodIndex): void {
   change(
     { kind: "food", op: "put", value: food },
     { kind: "pantryItem", op: "put", value: item },
-    ...uses.map((u) => move({ itemId: u.itemId, deltaGrams: -u.grams, reason: "eaten", createdAt: now })),
+    ...uses
+      .filter((u) => !unknown.has(u.itemId))
+      .map((u) => move({ itemId: u.itemId, deltaGrams: -u.grams, reason: "eaten", createdAt: now })),
     move({ itemId: item.id, deltaGrams: grams, reason: "purchase", createdAt: now }),
     ...spendReservations(recipe.id, uses, cookingKey(item.id, now)),
   );

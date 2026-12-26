@@ -6,12 +6,20 @@ import { useTranslations } from "next-intl";
 import { requestSync, useSyncStatus } from "@/lib/store/sync";
 import { cn } from "@/lib/utils";
 
-/** Where the data is right now: saved, being saved, or only in this browser. */
-export function SyncStatus({ className }: { className?: string }) {
+type Props = {
+  className?: string;
+  /** Also says that everything is saved. Without it only what needs attention is shown. */
+  always?: boolean;
+};
+
+/** Where the data is right now: only in this browser, not saved, or saved. */
+export function SyncStatus({ className, always = false }: Props) {
   const t = useTranslations("sync");
   const status = useSyncStatus();
   // Shown right after sign-in, which does not reload the page.
   useEffect(() => void requestSync(), []);
+
+  if (!always && (status === "synced" || status === "syncing")) return null;
 
   return (
     <p

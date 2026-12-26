@@ -58,3 +58,9 @@ export function daysToExpiry(stock: Stock, today: string): number | null {
   const date = bestBefore(stock);
   return date === null ? null : daysBetween(today, date);
 }
+
+/** The date is today or has passed: eat it or throw it away. */
+export function isDue(stock: Stock, today: string): boolean {
+  const days = daysToExpiry(stock, today);
+  return days !== null && days <= 0;
+}

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { HouseholdCard } from "@/components/household/household-card";
 import { NeedsAccount } from "@/components/layout/needs-account";
 import { SectionHeader } from "@/components/layout/section-header";
+import { ConversationList } from "@/components/talk/conversation-list";
 import { TrainerCard } from "@/components/trainer/trainer-card";
 import { useAppData } from "@/lib/store/store";
 import { useSyncStatus } from "@/lib/store/sync";
@@ -20,6 +21,7 @@ export function FamilyView() {
         <NeedsAccount />
       ) : (
         <>
+          <ConversationList />
           <HouseholdCard />
           <TrainerCard />
         </>

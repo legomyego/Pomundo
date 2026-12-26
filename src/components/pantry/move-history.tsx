@@ -14,6 +14,7 @@ import { parseNumber } from "@/lib/numbers";
 import { pantryActions } from "@/lib/pantry/actions";
 import { cookedInto } from "@/lib/pantry/cook";
 import { withoutTakenBack } from "@/lib/pantry/purchases";
+import { isUnknownAmount } from "@/lib/pantry/stock";
 import type { PantryItem, PantryMove } from "@/lib/pantry/types";
 import type { AppData } from "@/lib/store/data";
 
@@ -71,7 +72,9 @@ export function MoveHistory({ item, food, data, foods }: Props) {
                 )}
               </span>
               <span className="shrink-0 tabular-nums">
-                {t("amount", { delta: format.number(m.deltaGrams, { signDisplay: "always" }) })}
+                {isUnknownAmount({ gramsLeft: Math.abs(m.deltaGrams) })
+                  ? "?"
+                  : t("amount", { delta: format.number(m.deltaGrams, { signDisplay: "always" }) })}
               </span>
             </div>
             {fixing === m.id && <PriceForm purchase={m} onClose={() => setFixing(null)} />}

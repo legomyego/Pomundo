@@ -1,11 +1,15 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { BookOpen, CookingPot, Menu, Package, ShoppingCart } from "lucide-react";
+import { isDue } from "@/lib/pantry/expiry";
 import { useShopping } from "@/lib/shopping/use-shopping";
 import { useAppData } from "@/lib/store/store";
+import { useUnread } from "@/lib/talk/conversations";
+import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -22,11 +26,28 @@ function sectionOf(pathname: string): string {
   return items.find(({ href }) => href !== "/" && pathname.startsWith(href))?.href ?? "/more";
 }
 
+function Badge({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "absolute -top-0.5 left-7.5 min-w-5 rounded-full px-1 text-center text-xs leading-5 font-semibold tabular-nums",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function BottomNav() {
   const t = useTranslations("nav");
+  const ts = useTranslations("sections");
   const section = sectionOf(usePathname());
   const data = useAppData();
+  const today = useToday();
+  const unread = useUnread();
   const toBuy = useShopping(data).lines.length;
+  const due = data?.pantry.filter((i) => isDue(i, today)).length ?? 0;
 
   return (
     <nav className="bg-card fixed inset-x-0 bottom-0 z-10 border-t pb-[env(safe-area-inset-bottom)]">
@@ -50,9 +71,19 @@ export function BottomNav() {
                 >
                   <Icon className="size-5" aria-hidden />
                   {key === "shopping" && toBuy > 0 && (
-                    <span className="bg-primary text-primary-foreground absolute -top-0.5 left-7.5 min-w-5 rounded-full px-1 text-center text-xs leading-5 font-semibold tabular-nums">
-                      {toBuy}
-                    </span>
+                    <Badge className="bg-primary text-primary-foreground">{toBuy}</Badge>
+                  )}
+                  {key === "more" && unread > 0 && (
+                    <Badge className="bg-primary text-primary-foreground">
+                      <span aria-hidden>{unread}</span>
+                      <span className="sr-only">{ts("unread", { count: unread })}</span>
+                    </Badge>
+                  )}
+                  {key === "pantry" && due > 0 && (
+                    <Badge className="bg-destructive text-destructive-foreground">
+                      <span aria-hidden>{due}</span>
+                      <span className="sr-only">{t("due", { n: due })}</span>
+                    </Badge>
                   )}
                 </span>
                 {t(key)}

@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { SendHorizontal, SquarePen } from "lucide-react";
+import { SquarePen } from "lucide-react";
 import { AiLeft, useAiProblem } from "@/components/ai/ai-notice";
 import { ProposalCard } from "@/components/ai/proposal-card";
 import { useMealName } from "@/components/diary/meal-name";
+import { MessageField } from "@/components/layout/message-field";
 import { SectionHeader } from "@/components/layout/section-header";
 import { Button } from "@/components/ui/button";
 import { loadExchanges, saveExchanges, toTurns, type Exchange } from "@/lib/ai/chat-history";
@@ -173,35 +174,17 @@ function Chat({ data, status }: { data: AppData; status: AiStatus }) {
             )}
           </p>
         )}
-        <div className="flex items-end gap-2">
-          <textarea
-            rows={1}
-            aria-label={t("question")}
-            placeholder={t("placeholder")}
-            maxLength={MAX_QUESTION_CHARS}
-            value={draft}
-            disabled={tired}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter sends on a computer; on a phone it makes a new line and the button sends.
-              const isPhone = window.matchMedia("(pointer: coarse)").matches;
-              if (e.key === "Enter" && !e.shiftKey && !isPhone && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send(draft);
-              }
-            }}
-            className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 field-sizing-content max-h-40 min-h-9 w-full min-w-0 resize-none rounded-md border px-3 py-1.5 text-base shadow-xs outline-none focus-visible:ring-[3px] disabled:opacity-50 md:text-sm"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            className="shrink-0"
-            aria-label={t("send")}
-            disabled={tired || asking !== null || !draft.trim()}
-          >
-            <SendHorizontal />
-          </Button>
-        </div>
+        <MessageField
+          label={t("question")}
+          placeholder={t("placeholder")}
+          sendLabel={t("send")}
+          maxLength={MAX_QUESTION_CHARS}
+          value={draft}
+          disabled={tired}
+          busy={asking !== null}
+          onChange={setDraft}
+          onSend={() => void send(draft)}
+        />
         <AiLeft status={status} />
       </form>
       <div ref={end} className="scroll-mb-24" />

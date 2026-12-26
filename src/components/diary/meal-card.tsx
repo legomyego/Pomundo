@@ -18,6 +18,7 @@ import {
   Pencil,
   Plus,
   ScanBarcode,
+  Send,
   Trash2,
   X,
 } from "lucide-react";
@@ -64,8 +65,11 @@ type Props = {
   quickAdd?: React.ReactNode;
   /** The plan for this meal that is not eaten yet. */
   planned?: React.ReactNode;
+  onEditEntry: (entry: DiaryEntry) => void;
   onCopyEntry: (entry: DiaryEntry) => void;
   onDeleteEntry: (id: string) => void;
+  /** null = there is nobody to offer food to. */
+  onOffer: ((entries: DiaryEntry[]) => void) | null;
   /** What has just been done with this meal, and a way to take it back. */
   notice?: React.ReactNode;
 };
@@ -74,12 +78,14 @@ export function MealCard(props: Props) {
   const { id, name, entries, isFirst, isLast, editing } = props;
   const t = useTranslations("diary");
   const tc = useTranslations("copy");
+  const te = useTranslations("editEntry");
   const tt = useTranslations("templates");
   const tf = useTranslations("food");
   const tfd = useTranslations("fromDay");
   const format = useFormatter();
   const line = useMacroLine();
-  const { onCopyToToday } = props;
+  const to = useTranslations("talk");
+  const { onCopyToToday, onOffer } = props;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
   });
@@ -196,6 +202,12 @@ export function MealCard(props: Props) {
                   <Copy />
                   {tc("wholeMeal")}
                 </DropdownMenuItem>
+                {onOffer && (
+                  <DropdownMenuItem disabled={entries.length === 0} onSelect={() => onOffer(entries)}>
+                    <Send />
+                    {to("offer")}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem disabled={!props.onSaveRecipe} onSelect={() => props.onSaveRecipe?.()}>
                   <CookingPot />
                   {t("saveRecipe")}
@@ -237,6 +249,10 @@ export function MealCard(props: Props) {
                 <RowMenu
                   items={
                     <>
+                      <DropdownMenuItem onSelect={() => props.onEditEntry(e)}>
+                        <Pencil />
+                        {te(e.grams ? "amount" : "totals")}
+                      </DropdownMenuItem>
                       {onCopyToToday && (
                         <DropdownMenuItem onSelect={() => onCopyToToday([e])}>
                           <CopyCheck />
@@ -247,6 +263,12 @@ export function MealCard(props: Props) {
                         <Copy />
                         {tc("entry")}
                       </DropdownMenuItem>
+                      {onOffer && (
+                        <DropdownMenuItem onSelect={() => onOffer([e])}>
+                          <Send />
+                          {to("offer")}
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem variant="destructive" onSelect={() => props.onDeleteEntry(e.id)}>
                         <Trash2 />
                         {t("deleteEntry")}

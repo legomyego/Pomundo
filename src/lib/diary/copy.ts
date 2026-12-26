@@ -41,9 +41,17 @@ function entryStock(entry: Copyable, data: StockData, foods: FoodIndex): StockPl
 
 type Target = { date: string; mealId: string; fromStock: boolean };
 
-/** Writes the same entries, with the КБЖУ they have now, to another day or meal. Returns the new ids. */
-export function copyEntries(entries: Copyable[], { date, mealId, fromStock }: Target, foods: FoodIndex): string[] {
-  const plans = fromStock ? planCopyStock(entries, getData(), foods) : [];
+/**
+ * Writes the same entries, with the КБЖУ they have now, to another day or meal. Returns the new ids.
+ * `data` is given when a dish is not among the recipes of the user.
+ */
+export function copyEntries(
+  entries: Copyable[],
+  { date, mealId, fromStock }: Target,
+  foods: FoodIndex,
+  data: StockData = getData(),
+): string[] {
+  const plans = fromStock ? planCopyStock(entries, data, foods) : [];
   const now = Date.now();
   return batch(() =>
     entries.map((entry, i) => {

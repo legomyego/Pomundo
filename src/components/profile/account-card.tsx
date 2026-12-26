@@ -25,7 +25,7 @@ export async function AccountCard({ userId, email }: { userId: string; email: st
       <CardContent className="space-y-1 text-sm">
         <p className="break-all">{email}</p>
         {problem && <p className="text-destructive">{problem}</p>}
-        <SyncStatus className="pt-2" />
+        <SyncStatus always className="pt-2" />
       </CardContent>
     </Card>
   );

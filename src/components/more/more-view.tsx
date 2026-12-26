@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   Bell,
+  Bot,
   CalendarDays,
   ChartColumn,
   ChevronRight,
   MailPlus,
-  MessageCircle,
   Scale,
   SunMoon,
   User,
@@ -21,6 +21,7 @@ import { useAccountStatus } from "@/lib/account/status";
 import { addDays, mondayOf } from "@/lib/dates";
 import { DEFAULT_TARGETS } from "@/lib/nutrition";
 import { useAppData } from "@/lib/store/store";
+import { useUnread } from "@/lib/talk/conversations";
 import { useToday } from "@/lib/use-today";
 
 const GROUPS = [
@@ -31,7 +32,7 @@ const GROUPS = [
       { href: "/week", key: "week", icon: ChartColumn },
       { href: "/weight", key: "weight", icon: Scale },
       { href: "/spending", key: "spending", icon: Wallet },
-      { href: "/chat", key: "chat", icon: MessageCircle },
+      { href: "/chat", key: "chat", icon: Bot },
     ],
   },
   {
@@ -61,6 +62,7 @@ export function MoreView() {
     null,
   );
   const today = useToday();
+  const unread = useUnread();
   const weekEnd = addDays(mondayOf(today), 7);
   const planned = data?.planned.filter((p) => p.date >= today && p.date < weekEnd).length ?? 0;
   /** What is worth seeing without opening the section. */
@@ -70,6 +72,7 @@ export function MoreView() {
     profile: data
       ? `${format.number((data.profile.targets ?? DEFAULT_TARGETS).kcal, { maximumFractionDigits: 0 })} ${td("kcal")}`
       : undefined,
+    family: unread > 0 ? t("unread", { count: unread }) : undefined,
   };
 
   return (

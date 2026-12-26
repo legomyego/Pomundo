@@ -1,8 +1,9 @@
-// Pomundo: push reminders about shopping. A Supabase Edge Function (Deno), not a part of the Next.js app.
+// Pomundo: push reminders about shopping and notifications about messages. A Supabase Edge Function (Deno), not a part of the Next.js app.
 // Turn "Verify JWT" off for it: every action checks the caller itself.
 //   setup – makes the keys on the first call and returns the public one
 //   test  – sends a notification to the devices of the signed-in caller
 //   send  – called every hour by the database, with a secret only the database knows
+//   message – called by the database for each new message, with the same secret
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -19,6 +20,7 @@ const CONTACT = "https://github.com"; // The push services want an address of th
 type Reminder = { user_id: string; locale: string; low_foods: string[]; other_count: number };
 type Expiry = { user_id: string; locale: string; foods: string[] };
 type EmptyDiary = { user_id: string; locale: string };
+type NewMessage = { user_id: string; locale: string; author: string | null; is_offer: boolean; conversation: string };
 type Subscription = { endpoint: string; p256dh: string; auth: string };
 
 type Texts = {
@@ -28,6 +30,9 @@ type Texts = {
   list: (n: number) => string;
   diary: string;
   test: string;
+  /** Only who it is from: the screen of a locked phone is seen by everybody. */
+  message: string;
+  offer: string;
 };
 const TEXTS: Record<string, Texts> = {
   ru: {
@@ -37,6 +42,8 @@ const TEXTS: Record<string, Texts> = {
     diary: "Сегодня в дневнике пусто. Запишите, что съели, пока помните.",
     list: (n) => `В списке покупок: ${n}`,
     test: "Напоминания работают. Так они и будут выглядеть.",
+    message: "Новое сообщение",
+    offer: "Новое предложение",
   },
   lv: {
     low: "Drīz beigsies",
@@ -45,6 +52,8 @@ const TEXTS: Record<string, Texts> = {
     diary: "Šodien dienasgrāmata ir tukša. Pierakstiet, ko ēdāt, kamēr atceraties.",
     list: (n) => `Pirkumu sarakstā: ${n}`,
     test: "Atgādinājumi darbojas. Tā tie izskatīsies.",
+    message: "Jauna ziņa",
+    offer: "Jauns piedāvājums",
   },
   en: {
     low: "Running low",
@@ -53,6 +62,8 @@ const TEXTS: Record<string, Texts> = {
     diary: "The diary is empty today. Write down what you ate while you remember.",
     list: (n) => `On the shopping list: ${n}`,
     test: "Reminders work. This is what they look like.",
+    message: "New message",
+    offer: "New offer",
   },
 };
 
@@ -154,7 +165,7 @@ const reply = (body: unknown, status = 200) => Response.json(body, { status, hea
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    const { action } = (await request.json().catch(() => ({}))) as { action?: string };
+    const { action, id } = (await request.json().catch(() => ({}))) as { action?: string; id?: string };
     const config = await loadConfig();
 
     if (action === "setup") return reply({ publicKey: config.publicKey });
@@ -190,6 +201,22 @@ Deno.serve(async (request) => {
         sent += await pushSafely(config, user_id, { body, url: "/", tag: "diary", hours: 3 });
       }
       return reply({ users: messages.size + empty.length, sent });
+    }
+
+    if (action === "message") {
+      if (request.headers.get("x-cron-secret") !== config.cronSecret) return reply({ error: "unauthorized" }, 401);
+      const { data, error } = await db.rpc("message_push", { p_id: id });
+      if (error) throw error;
+      let sent = 0;
+      for (const { user_id, locale, author, is_offer, conversation } of data as NewMessage[]) {
+        const t = TEXTS[locale] ?? TEXTS.ru;
+        // A new account has the e-mail address for its name, and the whole of it is not needed here.
+        const name = author?.replace(/@.*$/, "");
+        const body = [is_offer ? t.offer : t.message, name].filter(Boolean).join(": ");
+        const url = `/family/chat?c=${encodeURIComponent(conversation)}`;
+        sent += await pushSafely(config, user_id, { body, url, tag: conversation, hours: 24 });
+      }
+      return reply({ sent });
     }
 
     return reply({ error: "unknown action" }, 400);

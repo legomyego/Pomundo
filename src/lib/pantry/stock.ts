@@ -2,6 +2,7 @@ import type { StockUse } from "@/lib/diary/types";
 import type { FoodIndex } from "@/lib/foods/all-foods";
 import { dishRef, isCorrectionOf } from "@/lib/foods/kinds";
 import type { Food } from "@/lib/foods/types";
+import { MAX_STOCK_GRAMS } from "@/lib/max-amounts";
 import { round2 } from "@/lib/numbers";
 import type { Recipe } from "@/lib/recipes/types";
 import { latestPrices } from "./purchases";
@@ -9,6 +10,22 @@ import type { PantryItem, PantryMove } from "./types";
 
 const LOW_SHARE = 0.2; // of the package
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Stands for "there is some, nobody knows how much", such as an opened jar of honey. An amount nobody can type, so
+ * that everything that compares it, the reminders in the database included, sees a food that is at home and does not
+ * run low. Several of them added up, when families join, still fit into the column.
+ */
+export const UNKNOWN_GRAMS = 2 * MAX_STOCK_GRAMS;
+
+/** The food is at home, but not how much of it. Eating takes nothing off such an item. */
+export const isUnknownAmount = (item: Pick<PantryItem, "gramsLeft">) => item.gramsLeft > MAX_STOCK_GRAMS;
+
+/** What is left of the package, from 0 to 1. null = the remainder or the weight of the package is not known. */
+export function shareLeft(item: PantryItem): number | null {
+  if (item.gramsLeft <= 0) return 0;
+  return item.packageGrams && !isUnknownAmount(item) ? Math.min(item.gramsLeft / item.packageGrams, 1) : null;
+}
 
 /** Grams at which it is time to buy more. null = the user does not want to be reminded. */
 export function lowThreshold(item: PantryItem): number | null {
@@ -36,6 +53,7 @@ export function pricePerGram(itemId: string, moves: PantryMove[]): number | null
 
 /** For how many days the rest will last at the pace of the last four weeks. null = too early to say. */
 export function daysLeft(item: PantryItem, moves: PantryMove[], now: number): number | null {
+  if (isUnknownAmount(item)) return null;
   const eaten = moves.filter(
     (m) => m.itemId === item.id && m.reason === "eaten" && now - Date.parse(m.createdAt) < 28 * DAY_MS,
   );

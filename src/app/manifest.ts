@@ -5,8 +5,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Pomundo",
     short_name: "Pomundo",
-    description: "Дневник калорий и домашние запасы",
-    lang: "ru",
+    description: "Calorie diary and home pantry",
+    lang: "en",
     start_url: "/",
     scope: "/",
     display: "standalone",
